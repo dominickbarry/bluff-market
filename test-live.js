@@ -111,11 +111,12 @@ function runBattle(rosters, label) {
 }
 
 console.log("=== live deploy-battle smoke test ===");
-runBattle([["Warrior","Archer","Mage","Beast"],["Rogue","Warrior","Archer"],["Beast","Beast","Mage"],["Warrior","Rogue","Archer","Mage"]], "4 squads, mixed");
-runBattle([["Archer","Mage"],["Archer","Mage"],["Archer","Mage"],["Archer","Mage"]], "all-ranged (kite stalemate → cap)");
-runBattle([["Warrior","Warrior"],["Beast","Beast"],["Rogue","Rogue"],["Warrior","Beast"]], "all-melee");
-runBattle([["Mage","Mage","Mage","Mage","Mage","Mage"],["Warrior"],["Beast"],["Rogue"]], "lopsided (6 vs 1s)");
-runBattle([[],["Warrior"],["Beast"],["Mage"]], "one empty inventory (edge)");
+runBattle([["Melee","Ranged","Healer","Melee"],["Ranged","Melee","Healer"],["Melee","Melee","Ranged"],["Melee","Ranged","Healer","Melee"]], "4 squads, mixed");
+runBattle([["Ranged","Ranged"],["Ranged","Ranged"],["Ranged","Ranged"],["Ranged","Ranged"]], "all-ranged (kite stalemate → cap)");
+runBattle([["Melee","Melee"],["Melee","Melee"],["Melee","Melee"],["Melee","Melee"]], "all-melee");
+runBattle([["Healer","Healer"],["Melee","Ranged"],["Melee","Ranged"],["Melee","Ranged"]], "all-healer squad (no damage → cap)");
+runBattle([["Ranged","Ranged","Ranged","Ranged","Ranged","Ranged"],["Melee"],["Ranged"],["Healer"]], "lopsided (6 vs 1s)");
+runBattle([[],["Melee"],["Ranged"],["Healer"]], "one empty inventory (edge)");
 
 console.log("\n=== RESULT ===");
 if (fails === 0) { console.log("ALL LIVE BATTLE CHECKS PASSED"); process.exit(0); }

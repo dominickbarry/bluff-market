@@ -29,32 +29,31 @@ console.log("=== dev test-panel live tuning ===");
 // buildUnits reads range/speed/cooldown from TUNING.perType
 {
   const mk = (type) => T.buildUnits({ squad:[{type, hp:20, atk:8, tier:"common"}] })[0];
-  const before = mk("Archer");
-  T.TUNING.perType.Archer.range = 999;
-  T.TUNING.perType.Archer.speed = 7;
-  const after = mk("Archer");
+  const before = mk("Ranged");
+  T.TUNING.perType.Ranged.range = 999;
+  T.TUNING.perType.Ranged.speed = 7;
+  const after = mk("Ranged");
   check("range change flows into buildUnits", after.range === 999, `${before.range} -> ${after.range}`);
   check("speed change flows into buildUnits", after.speed === 7, `${before.speed} -> ${after.speed}`);
   // restore
-  Object.assign(T.TUNING.perType.Archer, T.DEFAULT_TUNING.perType.Archer);
-  check("restore brings range back", mk("Archer").range === T.DEFAULT_TUNING.perType.Archer.range);
+  Object.assign(T.TUNING.perType.Ranged, T.DEFAULT_TUNING.perType.Ranged);
+  check("restore brings range back", mk("Ranged").range === T.DEFAULT_TUNING.perType.Ranged.range);
 }
 
-// makeUnit HP/ATK honour the edited roll range (force a tight band to assert)
+// makeUnit uses the FIXED per-type hp/atk (edit it, every rolled unit matches exactly)
 {
-  T.TUNING.perType.Mage.hpLo = 500; T.TUNING.perType.Mage.hpHi = 500;
-  T.TUNING.perType.Mage.atkLo = 3; T.TUNING.perType.Mage.atkHi = 3;
-  let sawMage = 0, hpOk = true, atkOk = true;
-  for (let i=0;i<400 && sawMage<8;i++){
+  T.TUNING.perType.Ranged.hp = 500;
+  T.TUNING.perType.Ranged.atk = 3;
+  let sawRanged = 0, hpOk = true, atkOk = true;
+  for (let i=0;i<600 && sawRanged<12;i++){
     const u = T.makeUnit();
-    if (u.type !== "Mage") continue;
-    sawMage++;
-    // common tier = x1; elite/legendary multiply, so check against the base for common only
-    if (u.tier === "common") { if (u.hp !== 500) hpOk=false; if (u.atk !== 3) atkOk=false; }
+    if (u.type !== "Ranged") continue;
+    sawRanged++;
+    if (u.hp !== 500) hpOk=false; if (u.atk !== 3) atkOk=false;
   }
-  check("makeUnit HP honours edited roll range (common Mage = 500)", hpOk, "saw "+sawMage+" mages");
-  check("makeUnit ATK honours edited roll range (common Mage = 3)", atkOk);
-  Object.assign(T.TUNING.perType.Mage, T.DEFAULT_TUNING.perType.Mage);
+  check("makeUnit HP is the fixed per-type value (Ranged = 500)", hpOk, "saw "+sawRanged+" ranged");
+  check("makeUnit ATK is the fixed per-type value (Ranged = 3)", atkOk);
+  Object.assign(T.TUNING.perType.Ranged, T.DEFAULT_TUNING.perType.Ranged);
 }
 
 // global knobs are live-readable objects (panel writes here)

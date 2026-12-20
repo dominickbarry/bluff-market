@@ -67,6 +67,7 @@
   .chip.Warrior { border-color: #d1452b; } .chip.Archer { border-color: #3fb37a; }
   .chip.Mage { border-color: #6f8fff; } .chip.Beast { border-color: #d19b2b; }
   .chip.Rogue { border-color: #b06fd1; }
+  .chip.Melee { border-color: #d1452b; } .chip.Ranged { border-color: #3fb37a; } .chip.Healer { border-color: #3fcf6a; }
 
   /* auction */
   .auction-wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
@@ -80,6 +81,7 @@
   .unit-card .utype { display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 20px; margin: 6px 0 10px; font-weight: bold; }
   .ut.Warrior { background: #d1452b; } .ut.Archer { background: #2d8f5e; }
   .ut.Mage { background: #4f6fd1; } .ut.Beast { background: #b5811e; } .ut.Rogue { background: #8f4fd1; }
+  .ut.Melee { background: #d1452b; } .ut.Ranged { background: #2d8f5e; } .ut.Healer { background: #2faf55; }
   .unit-card .ustats { font-size: 13px; line-height: 1.8; }
   .unit-card .ustats b { color: #ffd479; }
   .unit-card .uability { font-size: 11px; opacity: .85; margin-top: 8px; min-height: 24px; font-style: italic; }
@@ -320,48 +322,43 @@
 "use strict";
 (function () {
   // ---------- data ----------
-  const TYPES = ["Warrior", "Archer", "Mage", "Beast", "Rogue"];
+  // THREE simple roles, each with FIXED stats (no random rolls, no tiers):
+  //   Melee  — tanky front-liner, short reach, charges in
+  //   Ranged — fragile, long reach, attacks from afar and kites
+  //   Healer — heals the lowest-HP ally in range instead of dealing damage
+  const TYPES = ["Melee", "Ranged", "Healer"];
   const ABILITY = {
-    Warrior: "Tanky front-liner. Soaks damage.",
-    Archer:  "Hits from range before the clash.",
-    Mage:    "Burst damage, fragile.",
-    Beast:   "High health, wild swings.",
-    Rogue:   "Fast strikes, gets first hit."
+    Melee:  "Tanky front-liner. Charges in and soaks damage.",
+    Ranged: "Fragile but hits from range, backing away as enemies close.",
+    Healer: "Heals the most-wounded nearby ally instead of attacking."
   };
   // STACKING synergies: the advantage grows with EVERY same-type unit beyond
   // the first (no 2/3 cap). synergyEffect returns the numeric buff for a count;
   // synergyText renders it. Both combat (buildUnits) and UI read from here so
   // they can never disagree. A lone unit (n<2) gets no synergy.
   const SYN_STACK = {
-    Warrior: { per: 0.12, cap: 0.70 },   // armor (damage reduction) per extra unit
-    Mage:    { per: 0.13, cap: 1.20 },   // +attack fraction per extra unit
-    Beast:   { per: 0.15, cap: 1.50 },   // +hp fraction per extra unit
-    Rogue:   { per: 0.08, cap: 0.35 },   // +dodge chance per extra unit (first-strike at n>=2)
-    Archer:  { per: 1,    cap: 3 },       // opening volley shots per archer (min 1)
+    Melee:  { per: 0.12, cap: 0.60 },   // +armor (damage reduction) per extra unit
+    Ranged: { per: 0.13, cap: 1.00 },   // +attack fraction per extra unit
+    Healer: { per: 0.20, cap: 1.00 },   // +heal power fraction per extra unit
   };
   function synergyEffect(type, n) {
     const s = SYN_STACK[type]; if (!s) return 0;
-    if (type === "Archer") return n >= 1 ? Math.min(s.cap, n) : 0;   // shots per archer
     if (n < 2) return 0;
     return Math.min(s.cap, s.per * (n - 1));
   }
   function synergyText(type, n) {
     if (n < 2) return "";
-    if (type === "Warrior") return `+${Math.round(synergyEffect(type,n)*100)}% armor`;
-    if (type === "Mage")    return `+${Math.round(synergyEffect(type,n)*100)}% attack`;
-    if (type === "Beast")   return `+${Math.round(synergyEffect(type,n)*100)}% health`;
-    if (type === "Rogue")   return n >= 2 ? `first strike${synergyEffect(type,n)>0?` + ${Math.round(synergyEffect(type,n)*100)}% dodge`:""}` : "";
-    if (type === "Archer")  return `${synergyEffect(type,n)} volley shots each`;
+    if (type === "Melee")  return `+${Math.round(synergyEffect(type,n)*100)}% armor`;
+    if (type === "Ranged") return `+${Math.round(synergyEffect(type,n)*100)}% attack`;
+    if (type === "Healer") return `+${Math.round(synergyEffect(type,n)*100)}% heal power`;
     return "";
   }
 
   // (legacy display table kept only for any old references; not used for stacking)
   const SYNERGY = {
-    Warrior: { 2: "+20% squad armor", 3: "+40% squad armor" },
-    Archer:  { 2: "+1 opening volley", 3: "+2 opening volley (big)" },
-    Mage:    { 2: "+25% squad attack", 3: "+50% squad attack" },
-    Beast:   { 2: "+30% squad health", 3: "+60% squad health" },
-    Rogue:   { 2: "squad strikes first", 3: "strikes first + dodge" }
+    Melee:  { 2: "+12% squad armor", 3: "+24% squad armor" },
+    Ranged: { 2: "+13% squad attack", 3: "+26% squad attack" },
+    Healer: { 2: "+20% heal power", 3: "+40% heal power" }
   };
   const NAMES = ["Grax","Vell","Mire","Dusk","Thorn","Kael","Bron","Zia","Ruk","Sable","Onyx","Pike","Fenn","Garr","Wisp","Lyle","Mox","Nara","Volk","Ash"];
 
@@ -508,29 +505,18 @@
     startRound();
   }
 
-  // per-type stat leanings so the WIDER ranges feel intentional, not just noisy:
-  // [hpLo,hpHi, atkLo,atkHi]. Beasts are beefy, Mages hit hard but frail, etc.
-  const STAT_PROFILE = {
-    Warrior: [20, 34,  4, 10],   // durable, modest damage
-    Beast:   [24, 40,  5, 12],   // the big HP bruisers
-    Archer:  [12, 24,  6, 13],   // squishy, solid damage
-    Mage:    [10, 20,  8, 16],   // glass cannon
-    Rogue:   [12, 22,  7, 14]    // fast, fragile, hits hard
-  };
-
   // ---------- LIVE TUNING (dev/test panel) ----------
-  // Every number the dev test panel can edit lives here, seeded from the real
-  // defaults so behaviour is identical until something is changed. All combat
-  // code reads from TUNING (not hardcoded literals), so edits take effect on the
-  // next battle. DEFAULT_TUNING is a frozen copy used by the panel's Reset.
+  // Every tunable number lives here. Stats are now FIXED per type (no random
+  // rolls, no tiers) — every unit of a type is identical. `atk` on a Healer is
+  // its HEAL amount (it restores HP to allies instead of damaging enemies).
+  // All combat reads from TUNING, so the dev panel's edits take effect next
+  // battle. DEFAULT_TUNING is a frozen copy used by the panel's Reset.
   const TUNING = {
     perType: {
-      // hpLo,hpHi,atkLo,atkHi (HP/ATK roll range), plus range, speed, cooldown
-      Warrior: { hpLo:20, hpHi:34, atkLo:4,  atkHi:10, range:12, speed:42, cooldown:6 },
-      Beast:   { hpLo:24, hpHi:40, atkLo:5,  atkHi:12, range:12, speed:34, cooldown:7 },
-      Archer:  { hpLo:12, hpHi:24, atkLo:6,  atkHi:13, range:55, speed:42, cooldown:5 },
-      Mage:    { hpLo:10, hpHi:20, atkLo:8,  atkHi:16, range:42, speed:42, cooldown:6 },
-      Rogue:   { hpLo:12, hpHi:22, atkLo:7,  atkHi:14, range:12, speed:52, cooldown:4 },
+      //                hp  atk  range speed cooldown
+      Melee:  { hp:40, atk:9, range:12, speed:42, cooldown:6 },   // tanky, short reach, charges in
+      Ranged: { hp:18, atk:8, range:55, speed:42, cooldown:5 },   // fragile, long reach, kites
+      Healer: { hp:24, atk:6, range:48, speed:40, cooldown:6 },   // atk = heal amount; mends allies
     },
     global: {
       startGold: 126,     // gold each player starts a round with
@@ -541,23 +527,12 @@
     },
   };
   const DEFAULT_TUNING = JSON.parse(JSON.stringify(TUNING));
-  // keep the stat-profile array view in sync with TUNING (makeUnit reads this)
-  function statProfileFor(type){ const t=TUNING.perType[type]; return [t.hpLo, t.hpHi, t.atkLo, t.atkHi]; }
   function cooldownFor(type){ const t=TUNING.perType[type]; return (t && t.cooldown) || 6; }
   function makeUnit() {
     const type = pick(TYPES);
-    // tier roll: ~5% legendary (monster), else ~20% elite, else common
-    const r = Math.random();
-    const tier = r < 0.05 ? "legendary" : r < 0.25 ? "elite" : "common";
-    const mult = tier === "legendary" ? 2.2 : tier === "elite" ? 1.6 : 1;
-    const [hLo, hHi, aLo, aHi] = statProfileFor(type);
-    return {
-      name: pick(NAMES),
-      type,
-      hp: Math.round(randi(hLo, hHi) * mult),
-      atk: Math.round(randi(aLo, aHi) * mult),
-      tier
-    };
+    const t = TUNING.perType[type];
+    // FIXED stats: every unit of a type is identical (no rolls, no tiers).
+    return { name: pick(NAMES), type, hp: t.hp, atk: t.atk, tier: "common" };
   }
 
   function startRound() {
@@ -950,45 +925,25 @@
   function buildUnits(p) {
     const counts = {};
     p.squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
-    const warN = counts.Warrior||0, mageN = counts.Mage||0, beastN = counts.Beast||0, rogueN = counts.Rogue||0, archN = counts.Archer||0;
-    // STACKING: each buff scales with the full count, no 2/3 cap (just a ceiling)
-    const armor  = synergyEffect("Warrior", warN);        // 0..0.70
-    const atkMul = 1 + synergyEffect("Mage", mageN);      // 1..2.20
-    const hpMul  = 1 + synergyEffect("Beast", beastN);    // 1..2.50
-    const firstStrike = rogueN >= 2;
-    const dodge  = synergyEffect("Rogue", rogueN);        // 0..0.35
-    const archerShots = archN >= 1 ? synergyEffect("Archer", archN) : 1;  // shots per archer
+    const meleeN = counts.Melee||0, rangedN = counts.Ranged||0, healerN = counts.Healer||0;
+    // STACKING synergies (no 2/3 cap, just a ceiling):
+    const armor     = synergyEffect("Melee",  meleeN);   // Melee: squad damage reduction 0..0.60
+    const atkMul    = 1 + synergyEffect("Ranged", rangedN); // Ranged: +attack fraction
+    const healBonus = synergyEffect("Healer", healerN);  // Healer: +heal power fraction
     return p.squad.map(u => {
-      const maxHp = Math.max(1, Math.round(u.hp * hpMul));
-      // attack range + move speed come from TUNING (dev panel can edit them).
-      const tune = TUNING.perType[u.type] || TUNING.perType.Warrior;
-      const range = tune.range;
-      const speed = tune.speed;
+      const tune = TUNING.perType[u.type] || TUNING.perType.Melee;
+      // Fixed base stats; synergies modify attack (dealt to the whole squad so a
+      // lone Ranged still fires at base). Healer's `atk` is its heal amount.
       return {
         type: u.type, tier: u.tier,
-        hp: maxHp, maxHp,
-        atk: Math.max(1, Math.round(u.atk * atkMul)),
-        armor, dodge, firstStrike,
-        isArcher: u.type === "Archer",
-        volleyShots: archerShots,        // how many opening shots THIS archer fires
-        bulwarkUsed: false,              // Warrior: first hit taken is halved (once)
-        range, speed, fx: 0, fy: 0       // combat position (seeded in simRoyale)
+        hp: u.hp, maxHp: u.hp,
+        atk: Math.max(1, Math.round(u.atk * (u.type === "Healer" ? 1 : atkMul))),
+        armor, dodge: 0,
+        healBonus: u.type === "Healer" ? healBonus : 0,
+        range: tune.range, speed: tune.speed, fx: 0, fy: 0
       };
     });
   }
-
-  // Per-unit signature abilities (independent of synergies). Each type has one.
-  const ABILITY_NAME = {
-    Warrior: "Bulwark",  Archer: "First Volley", Mage: "Arcane Burst",
-    Beast:   "Frenzy",   Rogue:  "Backstab"
-  };
-  const ABILITY_TEXT = {
-    Warrior: "First hit it takes each battle is halved.",
-    Archer:  "Fires an opening shot before melee, even solo.",
-    Mage:    "~30% chance its attack bursts for +80% damage.",
-    Beast:   "Hits harder the more wounded it is (up to +50%).",
-    Rogue:   "~35% chance to ignore the enemy's armor and crit."
-  };
 
   function aliveCount(units) { return units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0); }
   function frontIndex(units) { for (let i = 0; i < units.length; i++) if (units[i].hp > 0) return i; return -1; }
@@ -1028,8 +983,8 @@
     const ev = (e) => { if (events) events.push(e); };
 
     // guard: an empty squad fields a single frail conscript so battles resolve
-    if (aU.length === 0) aU.push({ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
-    if (bU.length === 0) bU.push({ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
+    if (aU.length === 0) aU.push({ type:"Melee", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
+    if (bU.length === 0) bU.push({ type:"Melee", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
 
     log.push({ cls: "head", text: `${aName} (${aliveCount(aU)}u) vs ${bName} (${aliveCount(bU)}u)` });
     ev({ kind: "start",
@@ -1133,7 +1088,7 @@
     // build each squad's combat units
     const squads = playerList.map((p, pi) => {
       let units = buildUnits(p);
-      if (units.length === 0) units = [{ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1, bulwarkUsed:false }];
+      if (units.length === 0) units = [{ type:"Melee", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1, bulwarkUsed:false }];
       return { pi, player: p, name: p.you ? "You" : p.name, you: p.you, units };
     });
     const sqAlive = (s) => s.units.reduce((n,u)=>n+(u.hp>0?1:0),0);
@@ -1189,6 +1144,15 @@
       }
     }
 
+    // most-wounded living ally in a squad (excluding `self`), or null
+    function pickWoundedAlly(squad, self) {
+      let best=null, worst=1, bi=-1;
+      for (let ui=0; ui<squad.units.length; ui++){
+        const u=squad.units[ui]; if (u===self || u.hp<=0) continue;
+        const frac=u.hp/u.maxHp; if (frac<0.999 && frac<worst){ worst=frac; best=u; bi=ui; }
+      }
+      return best ? { u:best, ui:bi } : null;
+    }
     function strike(atkSquad, atkUnit, atkUi, isVolley, preTgt) {
       const tgt = preTgt || pickTarget(atkSquad, atkUnit);
       if (!tgt) return;
@@ -1198,12 +1162,16 @@
         return;
       }
       // No signature abilities: a plain attack reduced by the target's armor.
-      // Each type still differs by its base stats, range and attack cadence.
       const dmg = atkUnit.atk * (1 - def.armor);
       def.hp -= dmg;
       ev({ kind:"hit", pi: atkSquad.pi, ui: atkUi, tpi: defSquad.pi, tui: di, dmg, defHp: Math.max(0,def.hp), volley: !!isVolley,
            afx: atkUnit.fx, afy: atkUnit.fy });   // attacker's true position, so the animation attacks from the right spot
       if (def.hp <= 0) { ev({ kind:"death", pi: defSquad.pi, ui: di }); }
+    }
+    // Healer: restore HP to a wounded ally (no enemy target, no event stream
+    // beyond a move — simRoyale backs the balance diag, where only HP matters).
+    function healAlly(atkSquad, atkUnit, ally) {
+      ally.u.hp = Math.min(ally.u.maxHp, ally.u.hp + atkUnit.atk * (1 + (atkUnit.healBonus||0)));
     }
 
     checkElims();
@@ -1231,13 +1199,26 @@
         const u = act.u;
         if (u.hp <= 0) continue;
         if (livingSquads().length <= 1) break;
+
+        // HEALER: mend the most-wounded ally; move toward it if out of range.
+        if (u.type === "Healer") {
+          const ally = pickWoundedAlly(act.s, u);
+          if (ally) {
+            const d = dist(u.fx, u.fy, ally.u.fx, ally.u.fy) || 0.001;
+            if (d <= u.range) { if (u.cd <= 0) { healAlly(act.s, u, ally); u.cd = cooldownFor(u.type); } }
+            else { const step=Math.min(u.speed*MOVE_SCALE, d-u.range+1); u.fx+=(ally.u.fx-u.fx)/d*step; u.fy+=(ally.u.fy-u.fy)/d*step;
+                   u.moveAccum+=step; if(u.moveAccum>=10){u.moveAccum=0; ev({kind:"move",pi:act.s.pi,ui:act.ui,fx:u.fx,fy:u.fy});} }
+          }
+          if (u.cd > 0) u.cd--;
+          continue;
+        }
+
         const tgt = pickTarget(act.s, u);
         if (!tgt) continue;
         const d = dist(u.fx, u.fy, tgt.u.fx, tgt.u.fy) || 0.001;
-        const ranged = (u.type === "Archer" || u.type === "Mage");
+        const ranged = (u.type === "Ranged");
         // ranged units keep spacing: if an enemy crowds inside this distance
-        // they back off while still shooting, so the field keeps moving and
-        // archers/mages don't just stand on top of melee.
+        // they back off while still shooting, so the field keeps moving.
         const kiteDist = ranged ? u.range * 0.6 : 0;
         let moved = false;
         if (ranged && d < kiteDist) {
@@ -1385,7 +1366,7 @@
     // its own spawn ring but nudged toward the arena centre so it advances.
     function aiDeploy(s) {
       if (!s.inv.length) return;
-      const order = { Warrior:0, Beast:1, Rogue:2, Archer:3, Mage:4 };
+      const order = { Melee:0, Ranged:1, Healer:2 };   // lead with the front-line, healers last
       const u = s.inv.slice().sort((a,b)=>(order[a.type]??9)-(order[b.type]??9))[0];
       const c = layout.squadCentre(s.pi);
       const jitter = () => rand(-26, 26);
@@ -1398,6 +1379,7 @@
     // ---- live combat tick (shared math with simRoyale: nearest target, kite,
     // close, strike with the same abilities/armor/dodge). The tick DECIDES;
     // movement is integrated continuously every frame by moveStep(dt). ----
+    const isRanged = (type) => type === "Ranged";   // only Ranged kites
     function pickTargetLive(att) {
       const cands = [];
       for (const s of squads) { if (s === att.s) continue;
@@ -1408,27 +1390,35 @@
       for (const c of cands){ const d=dist(att.u.fx,att.u.fy,c.u.fx,c.u.fy); if(d<bd){bd=d;best=c;} }
       return best;
     }
+    // Healer's target: the MOST-WOUNDED living ally in its own squad (itself
+    // excluded). Returns {s, u} like pickTargetLive, or null if nobody's hurt.
+    function pickHealAllyLive(att) {
+      let best=null, worst=1;
+      for (const u of att.s.field) {
+        if (u === att.u || u.hp <= 0) continue;
+        const frac = u.hp / u.maxHp;
+        if (frac < 0.999 && frac < worst) { worst = frac; best = u; }
+      }
+      return best ? { s: att.s, u: best } : null;
+    }
+    // A strike: either DAMAGE an enemy, or (Healer) HEAL an ally.
     function strikeLive(attS, atk, tgt) {
       const def = tgt.u, defS = tgt.s;
-      if (def.dodge && Math.random() < def.dodge) return;   // dodge still works (synergy), just no label
-      // No signature abilities: a plain attack, reduced by the target's armor.
-      // Each unit type still has its OWN distinct attack (gesture + projectile),
-      // handled by the renderer below — this is just the damage.
+      if (atk.type === "Healer") {
+        // restore HP (capped at maxHp) to the wounded ally; no projectile
+        const heal = atk.atk * (1 + (atk.healBonus || 0));
+        def.hp = Math.min(def.maxHp, def.hp + heal);
+        atk.atk = 1; atk.hd = Math.atan2(def.fy-atk.fy, def.fx-atk.fx);
+        def.healFlash = 1;   // brief green tint on the healed ally
+        return;
+      }
+      if (def.dodge && Math.random() < def.dodge) return;   // dodge still works (synergy)
       const dmg = atk.atk * (1 - def.armor);
       def.hp -= dmg;
-      // visuals
       atk.atk = 1; atk.hd = Math.atan2(def.fy-atk.fy, def.fx-atk.fx);
-      const ranged = (atk.type==="Archer"||atk.type==="Mage");
-      // Minimal feedback: a brief hurt tint on the target. No sparks, screen
-      // shake, flash, or floating numbers (kept simple until the game is ready
-      // for polish). Each type's distinct ATTACK (melee lunge vs projectile) is
-      // kept so attacks still read differently.
-      const land = () => {
-        def.hurt = 1;
-        if (def.hp <= 0) killUnit(defS, def);
-      };
-      if (ranged) projectiles.push({ x:atk.fx, y:atk.fy, tx:def.fx, ty:def.fy,
-        kind: atk.type==="Archer"?"arrow":"bolt", col: atk.type==="Archer"?"#e8d5a0":"#c58fff", p:0, onHit:land });
+      const land = () => { def.hurt = 1; if (def.hp <= 0) killUnit(defS, def); };
+      if (isRanged(atk.type)) projectiles.push({ x:atk.fx, y:atk.fy, tx:def.fx, ty:def.fy,
+        kind:"arrow", col:"#e8d5a0", p:0, onHit:land });
       else { const d=dist(atk.fx,atk.fy,def.fx,def.fy)||1; atk.lx=(def.fx-atk.fx)/d*10; atk.ly=(def.fy-atk.fy)/d*10; land(); }
     }
     function killUnit(s, u) {
@@ -1449,28 +1439,43 @@
       for (const act of actors) {
         const u = act.u; if (u.hp<=0) continue;
         if (living().length<=1) break;
+
+        // ----- HEALER: seek the most-wounded ally and mend it; no enemy attacks -----
+        if (u.type === "Healer") {
+          const ally = pickHealAllyLive(act);
+          if (ally) {
+            const d = dist(u.fx,u.fy,ally.u.fx,ally.u.fy) || 0.001;
+            if (d <= u.range) { u.mv = 0; if (u.cd<=0){ strikeLive(act.s,u,ally); u.cd=cooldownFor(u.type); } }
+            else { u.mvx=(ally.u.fx-u.fx)/d; u.mvy=(ally.u.fy-u.fy)/d; u.mv=1; u.mvStop=Math.max(0,d-u.range); }
+          } else {
+            // nobody hurt: stay with the pack — drift toward the nearest ally,
+            // or hold if alone. Healers never chase enemies.
+            let near=null, nd=Infinity;
+            for (const a of act.s.field){ if(a===u||a.hp<=0) continue; const dd=dist(u.fx,u.fy,a.fx,a.fy); if(dd<nd){nd=dd;near=a;} }
+            if (near && nd > 40) { u.mvx=(near.fx-u.fx)/nd; u.mvy=(near.fy-u.fy)/nd; u.mv=1; u.mvStop=nd-36; }
+            else u.mv = 0;
+          }
+          if (u.cd>0) u.cd--;
+          continue;
+        }
+
+        // ----- MELEE / RANGED: engage the nearest enemy -----
         const tgt = pickTargetLive(act);
         if (!tgt) continue;
         const d = dist(u.fx,u.fy,tgt.u.fx,tgt.u.fy) || 0.001;
-        const ranged = (u.type==="Archer"||u.type==="Mage");
+        const ranged = isRanged(u.type);
         const kiteDist = ranged ? u.range*0.6 : 0;
-        // The tick only DECIDES: set each unit's move INTENT (a unit-direction
-        // vector + whether to move) and resolve attacks. Actual position change
-        // happens every frame in moveStep(dt), so motion is smooth and fully
-        // decoupled from the tick rate.
+        // The tick only DECIDES move INTENT + attacks; movement is integrated
+        // continuously every frame by moveStep(dt).
         if (ranged && d < kiteDist) {
           // too close → back away from the target (kite), still fire
           u.mvx = (u.fx-tgt.u.fx)/d; u.mvy = (u.fy-tgt.u.fy)/d; u.mv = 1;
           u.mvStop = null;   // retreating; no advance cap
           if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
         } else if (d <= u.range) {
-          // in range → STOP advancing and hold, attack on cooldown. (Applies to
-          // ranged and melee alike: once a target is in range, don't close further.)
           u.mv = 0;
           if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
         } else {
-          // out of range → close on the target, but only up to the range edge,
-          // so a ranged unit halts the instant the target enters its range.
           u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
           u.mvStop = Math.max(0, d - u.range);
         }
@@ -1693,6 +1698,7 @@
       squads.forEach(s => s.field.forEach(u => {
         u.atk = Math.max(0, (u.atk||0)-dt*3.2);
         u.hurt = Math.max(0, (u.hurt||0)-dt*3.5);
+        u.healFlash = Math.max(0, (u.healFlash||0)-dt*2.2);   // green mend glow decays
         const px=u.x, py=u.y;
         const k = 1 - Math.pow(0.0001, dt);   // fast smoothing: ~tracks fx,fy within a frame or two
         u.x += (u.fx - u.x) * k;
@@ -1742,6 +1748,11 @@
           ctx.globalAlpha=(u.down&&u.deadT>=1)?0.3:fade;
           drawTopFighter(ctx, px, py, { color:s.pal.col, dark:s.pal.dark, ang:(u.hd??0), atk:u.atk, hurt:u.hurt, dead:u.down, deadT:u.deadT, weapon:u.type, scale:sc+breathe*0.01 });
           ctx.globalAlpha=1;
+          // green mend glow on a freshly-healed unit
+          if ((u.healFlash||0) > 0.02 && !u.down) {
+            ctx.save(); ctx.globalAlpha = Math.min(0.8, u.healFlash); ctx.strokeStyle="#5effa0"; ctx.lineWidth=2.5;
+            ctx.beginPath(); ctx.arc(px, py, 14*(sc/0.64), 0, Math.PI*2); ctx.stroke(); ctx.restore();
+          }
           if (!u.down){ const bw=24*((u.scale||0.6)/0.64), bh=3.5, bx=px-bw/2, by=py-20*((u.scale||0.6)/0.64);
             ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
             const frac=clamp(u.hp/u.maxHp,0,1); ctx.fillStyle=frac>0.5?"#7dff9b":frac>0.25?"#ffd479":"#ff6b5a"; ctx.fillRect(bx,by,bw*frac,bh); }
@@ -1819,9 +1830,9 @@
 
     const body = hurt > 0.4 ? "#ffffff" : color;
     const a = atk || 0;                 // 0..1 attack progress (decays after a strike)
-    // --- per-type ATTACK gesture: each unit type strikes differently ---
+    // --- per-type ATTACK gesture: each of the 3 roles acts differently ---
     ctx.lineCap = "round";
-    if (weapon === "Archer") {
+    if (weapon === "Ranged") {
       // bow: string draws back as `a` rises, then looses (the arrow is a projectile)
       const draw = a * 5;
       ctx.strokeStyle = "#9c6b3f"; ctx.lineWidth = 2.5;
@@ -1829,34 +1840,21 @@
       ctx.strokeStyle = "#eee"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(10+8*Math.cos(-1.2), 8*Math.sin(-1.2));     // string
       ctx.lineTo(10 - draw, 0); ctx.lineTo(10+8*Math.cos(1.2), 8*Math.sin(1.2)); ctx.stroke();
-    } else if (weapon === "Mage") {
-      // staff + orb that charges bright on cast (bolt is a projectile)
+    } else if (weapon === "Healer") {
+      // staff topped with a GREEN CROSS that pulses bright when healing
       ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(16,0); ctx.stroke();
-      const glow = 4 + a*4;
-      const gg = ctx.createRadialGradient(18, 0, 1, 18, 0, glow+4);
-      gg.addColorStop(0,"#fff"); gg.addColorStop(1, color);
-      ctx.globalAlpha *= (0.6 + a*0.4);
-      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(18, 0, glow, 0, Math.PI*2); ctx.fill();
-      ctx.globalAlpha = o.dead ? (1-(deadT||0)*0.5) : 1;
-    } else if (weapon === "Rogue") {
-      // dagger STAB: thrusts straight out quickly, snaps back (sharp ease)
-      const thrust = 8 + (a*a) * 22;    // a^2 makes it snappy
-      ctx.strokeStyle = "#d8dde6"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(thrust, 0); ctx.stroke();
-      ctx.fillStyle = "#eef"; ctx.beginPath(); ctx.arc(thrust, 0, 1.6, 0, Math.PI*2); ctx.fill();
-    } else if (weapon === "Beast") {
-      // claw SWIPE: two short slashes that sweep across as `a` plays
-      const sweep = (a - 0.5) * 1.6;    // -0.8..+0.8 rad sweep
-      ctx.strokeStyle = "#f2e2c2"; ctx.lineWidth = 2;
-      for (const off of [-4, 0, 4]) {
-        ctx.save(); ctx.rotate(sweep);
-        ctx.beginPath(); ctx.moveTo(9, off*0.5); ctx.lineTo(9 + 12 + a*8, off); ctx.stroke();
-        ctx.restore();
-      }
+      ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(16,0); ctx.stroke();       // staff
+      const glow = 3 + a*4;
+      const gg = ctx.createRadialGradient(18, 0, 1, 18, 0, glow+5);
+      gg.addColorStop(0,"#eaffe8"); gg.addColorStop(1, "#3fcf6a");
+      ctx.save(); ctx.globalAlpha *= (0.55 + a*0.45);
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(18, 0, glow+2, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#eaffe8"; ctx.lineWidth = 1.6;                        // + cross
+      ctx.beginPath(); ctx.moveTo(18-2.6,0); ctx.lineTo(18+2.6,0); ctx.moveTo(18,-2.6); ctx.lineTo(18,2.6); ctx.stroke();
+      ctx.restore();
     } else {
-      // Warrior sword SWING: the blade sweeps through an arc during the strike
-      const swing = (a - 0.5) * 2.0;    // sweep angle, centred on the strike
+      // Melee sword SWING: the blade sweeps through an arc during the strike
+      const swing = (a - 0.5) * 2.0;
       ctx.save(); ctx.rotate(swing);
       ctx.strokeStyle = "#d8dde6"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(28 + a*8, 0); ctx.stroke();  // blade
@@ -2553,13 +2551,16 @@
       <div style="opacity:.8;margin-bottom:3px">The bonus grows with EVERY same-type unit beyond the first (no cap at 3):</div>
       <ul>${synRows}</ul>
 
-      <h4>COMBAT</h4>
-      <div>Once on the field, every unit moves and attacks on its own timer, chasing the <b>nearest</b> enemy. Each type has its <b>own attack</b> — warriors swing, rogues stab, beasts maul, archers loose arrows, mages hurl bolts. Archers and mages keep their distance and fire while backing away; melee charge in. Where and when you drop a troop — plus your synergies — decides the fight. (No special abilities for now; the game's kept simple while the core comes together.)</div>
+      <h4>THE THREE TROOPS</h4>
+      <ul>
+        <li><span class="ut Melee">Melee</span> tanky front-liner — charges the nearest enemy and soaks hits.</li>
+        <li><span class="ut Ranged">Ranged</span> fragile but strikes from afar, backing away as enemies close (kiting).</li>
+        <li><span class="ut Healer">Healer</span> doesn't attack — it moves to the most-wounded nearby ally and heals it.</li>
+      </ul>
+      <div style="opacity:.8;margin-top:4px">Every unit of a type has the <b>same fixed stats</b> — no random rolls, no rarities. What varies is how you mix them and where you place them.</div>
 
-      <h4>UNIT RARITY</h4>
-      <div>Most units are common. Watch for <b>★ Elite</b> (stronger) and the rare
-      <b style="color:#ffcf5a">✦ Legendary</b> (a monster, ~1 in 20) — rivals will fight hard
-      for these, so winning one can swing a round, but it can also drain your gold.</div>
+      <h4>COMBAT</h4>
+      <div>Once on the field, every unit acts on its own timer, chasing the <b>nearest</b> enemy (healers chase the most-hurt ally instead). Where and when you drop each troop — plus your synergies and a healer to keep the front line alive — decides the fight.</div>
     `;
   }
 
@@ -2577,8 +2578,7 @@
   // Inputs are generated from TUNING. "Apply" reads them back into TUNING, so
   // the next battle uses the edited numbers. "Reset" restores DEFAULT_TUNING.
   const TP_PER = [
-    ["hpLo","HP min"], ["hpHi","HP max"], ["atkLo","ATK min"], ["atkHi","ATK max"],
-    ["range","Range"], ["speed","Speed"], ["cooldown","Cooldown"],
+    ["hp","HP"], ["atk","ATK / Heal"], ["range","Range"], ["speed","Speed"], ["cooldown","Cooldown"],
   ];
   const TP_GLOBAL = [
     ["startGold","Start gold","1"], ["deployEvery","Deploy every (s)","0.5"],
@@ -2606,9 +2606,8 @@
     TYPES.forEach(type => {
       const t = TUNING.perType[type];
       TP_PER.forEach(([k]) => { t[k] = Math.max(0, num(`tp_${type}_${k}`, t[k])); });
-      // keep max >= min so random rolls don't invert
-      if (t.hpHi < t.hpLo) t.hpHi = t.hpLo;
-      if (t.atkHi < t.atkLo) t.atkHi = t.atkLo;
+      if (t.hp < 1) t.hp = 1;
+      if (t.atk < 1) t.atk = 1;
       if (t.cooldown < 1) t.cooldown = 1;
     });
     TP_GLOBAL.forEach(([k]) => { TUNING.global[k] = Math.max(0, num(`tpg_${k}`, TUNING.global[k])); });

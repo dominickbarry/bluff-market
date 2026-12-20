@@ -66,13 +66,13 @@ function run(squads,label){
 }
 
 console.log("=== battle-royale animation smoke test ===");
-run([{name:"A",you:true,types:["Warrior","Archer"]},{name:"B",types:["Mage","Beast"]},{name:"C",types:["Rogue","Warrior"]},{name:"D",types:["Beast","Archer"]}], "4 squads x2u");
-run([{name:"A",you:true,types:["Warrior"]},{name:"B",types:["Beast"]},{name:"C",types:["Mage"]},{name:"D",types:["Rogue"]}], "4 squads x1u");
-run([{name:"A",you:true,types:["Warrior","Archer","Mage","Beast","Rogue","Warrior","Archer","Mage"]},
-     {name:"B",types:["Beast","Beast","Beast","Rogue","Rogue"]},
-     {name:"C",types:["Mage","Mage","Archer"]},
-     {name:"D",types:["Warrior","Warrior","Warrior","Warrior"]}], "4 squads uneven (8/5/3/4)");
-run([{name:"A",you:true,types:[]},{name:"B",types:["Warrior"]},{name:"C",types:["Beast"]},{name:"D",types:["Mage"]}], "one empty squad (edge)");
+run([{name:"A",you:true,types:["Melee","Ranged"]},{name:"B",types:["Ranged","Healer"]},{name:"C",types:["Healer","Melee"]},{name:"D",types:["Melee","Ranged"]}], "4 squads x2u");
+run([{name:"A",you:true,types:["Melee"]},{name:"B",types:["Ranged"]},{name:"C",types:["Healer"]},{name:"D",types:["Melee"]}], "4 squads x1u");
+run([{name:"A",you:true,types:["Melee","Ranged","Healer","Melee","Ranged","Melee","Ranged","Healer"]},
+     {name:"B",types:["Melee","Melee","Ranged","Ranged","Healer"]},
+     {name:"C",types:["Ranged","Healer","Melee"]},
+     {name:"D",types:["Melee","Melee","Ranged","Healer"]}], "4 squads uneven (8/5/3/4)");
+run([{name:"A",you:true,types:[]},{name:"B",types:["Melee"]},{name:"C",types:["Ranged"]},{name:"D",types:["Healer"]}], "one empty squad (edge)");
 run([{name:"A",you:true,types:["Rogue","Rogue","Rogue"]},{name:"B",types:["Warrior","Warrior","Warrior"]}], "2 squads (degenerate royale)");
 
 // skip-path
