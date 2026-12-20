@@ -55,73 +55,62 @@ console.log("=== 1. makeUnit: valid units ===");
     typeSeen[u.type] = true; tiers[u.tier] = true;
   }
   check("all units valid type + positive stats", bad === 0, `${bad} bad`);
-  check("all 5 types appear", Object.keys(typeSeen).length === 5);
-  check("elite rate near 20%", elites/8000 > 0.15 && elites/8000 < 0.26, `${(100*elites/8000).toFixed(1)}%`);
-  check("legendary rate near 5%", legends/8000 > 0.025 && legends/8000 < 0.085, `${(100*legends/8000).toFixed(1)}%`);
-  check("only valid tiers appear", Object.keys(tiers).every(t => ["common","elite","legendary"].includes(t)), Object.keys(tiers).join());
-  // a legendary should out-stat a common of the same type most of the time
-  function sample(type, tier, n){ let hp=0; for(let i=0;i<n;i++){ let u; do{ u=T.makeUnit(); }while(u.type!==type||u.tier!==tier); hp+=u.hp; } return hp/n; }
-  const legHp = sample("Beast","legendary",40), comHp = sample("Beast","common",40);
-  check("legendary Beast HP >> common Beast HP", legHp > comHp * 1.6, `${comHp.toFixed(0)} vs ${legHp.toFixed(0)}`);
+  check("exactly the 3 types appear", Object.keys(typeSeen).length === 3 && T.TYPES.length === 3, Object.keys(typeSeen).join());
+  check("no rarity tiers (all common)", Object.keys(tiers).length === 1 && tiers.common === true, Object.keys(tiers).join());
+  // FIXED stats: every unit of a type has exactly one (hp,atk) pair
+  const statOf = {};
+  for (let i=0;i<4000;i++){ const u=T.makeUnit(); (statOf[u.type]=statOf[u.type]||new Set()).add(u.hp+"/"+u.atk); }
+  check("stats are FIXED per type (one hp/atk each)", T.TYPES.every(t => statOf[t] && statOf[t].size === 1),
+        T.TYPES.map(t=>t+":"+[...(statOf[t]||[])].join()).join("  "));
 }
 
-console.log("=== 2. buildUnits: per-unit synergy buffs ===");
+console.log("=== 2. buildUnits: per-unit synergy buffs (Melee/Ranged/Healer) ===");
 {
-  // STACKING model: buff grows per extra unit (per=Warrior .12, Mage .13,
-  // Beast .15, Rogue dodge .08), no 2/3 cap.
-  const warr = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Warrior",20,8)) });
-  const mg   = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Mage",10,10)) });
-  const bs   = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Beast",10,5)) });
-  const rg   = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Rogue",10,5)) });
+  const me = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Melee",40,9)) });
+  const rn = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Ranged",18,8)) });
+  const he = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Healer",24,6)) });
 
   // single unit: no synergy
-  check("1 Warrior: no armor", warr(1)[0].armor === 0, `armor=${warr(1)[0].armor}`);
-  check("buildUnits keeps unit count", warr(1).length === 1);
+  check("1 Melee: no armor", me(1)[0].armor === 0, `armor=${me(1)[0].armor}`);
+  check("buildUnits keeps unit count", me(1).length === 1);
 
-  // Warrior armor stacks: 2->0.12, 3->0.24, 4->0.36
-  check("2 Warriors armor 0.12", Math.abs(warr(2)[0].armor - 0.12) < 1e-9, warr(2)[0].armor);
-  check("3 Warriors armor 0.24", Math.abs(warr(3)[0].armor - 0.24) < 1e-9, warr(3)[0].armor);
-  check("4 Warriors armor 0.36 (STACKS past 3)", Math.abs(warr(4)[0].armor - 0.36) < 1e-9, warr(4)[0].armor);
+  // Melee armor stacks: 2->0.12, 3->0.24, 4->0.36, capped at 0.60
+  check("2 Melee armor 0.12", Math.abs(me(2)[0].armor - 0.12) < 1e-9, me(2)[0].armor);
+  check("3 Melee armor 0.24", Math.abs(me(3)[0].armor - 0.24) < 1e-9, me(3)[0].armor);
+  check("4 Melee armor 0.36 (STACKS past 3)", Math.abs(me(4)[0].armor - 0.36) < 1e-9, me(4)[0].armor);
+  check("Melee armor capped at 0.60", me(20)[0].armor <= 0.60, me(20)[0].armor);
 
-  // Mage attack stacks and keeps growing past 3
-  check("2 Mages atk x1.13 (10->11)", mg(2)[0].atk === Math.round(10*1.13), mg(2)[0].atk);
-  check("4 Mages atk > 3 Mages atk (STACKS)", mg(4)[0].atk > mg(3)[0].atk, `${mg(3)[0].atk} -> ${mg(4)[0].atk}`);
+  // Ranged attack stacks and keeps growing past 3
+  check("2 Ranged atk x1.13 (8->9)", rn(2)[0].atk === Math.round(8*1.13), rn(2)[0].atk);
+  check("4 Ranged atk > 3 Ranged atk (STACKS)", rn(4)[0].atk > rn(3)[0].atk, `${rn(3)[0].atk} -> ${rn(4)[0].atk}`);
 
-  // Beast hp stacks past 3
-  check("4 Beasts hp > 3 Beasts hp (STACKS)", bs(4)[0].maxHp > bs(3)[0].maxHp, `${bs(3)[0].maxHp} -> ${bs(4)[0].maxHp}`);
+  // Healer heal power (healBonus) stacks; lone healer has none
+  check("1 Healer: no heal bonus", he(1)[0].healBonus === 0, `${he(1)[0].healBonus}`);
+  check("4 Healers healBonus > 2 Healers (STACKS)", he(4)[0].healBonus > he(2)[0].healBonus, `${he(2)[0].healBonus} -> ${he(4)[0].healBonus}`);
 
-  // Rogue: firstStrike at 2+, dodge stacks per unit
-  check("2 Rogues firstStrike", rg(2).every(u=>u.firstStrike));
-  check("4 Rogues dodge > 2 Rogues dodge (STACKS)", rg(4)[0].dodge > rg(2)[0].dodge, `${rg(2)[0].dodge} -> ${rg(4)[0].dodge}`);
-
-  // Archer: more archers -> more volley shots each (STACKS, capped at 3)
-  const ar = (n) => T.buildUnits({ squad: Array(n).fill(0).map(()=>U("Archer",16,7)) });
-  check("1 Archer: 1 volley shot", ar(1)[0].volleyShots === 1, ar(1)[0].volleyShots);
-  check("3 Archers: more shots than 1 (STACKS)", ar(3)[0].volleyShots > ar(1)[0].volleyShots, `${ar(1)[0].volleyShots} -> ${ar(3)[0].volleyShots}`);
-
-  // caps hold: huge Warrior stack does not exceed 0.70 armor
-  check("Warrior armor capped at 0.70", warr(12)[0].armor <= 0.70, warr(12)[0].armor);
+  // HP is FIXED (no hp synergy): 4 Melee each keep base 40
+  check("Melee HP stays fixed (no hp synergy)", me(4).every(u=>u.maxHp===40), me(4)[0].maxHp);
 }
 
 console.log("=== 3. simBattle: per-unit outcomes ===");
 {
   // stronger squad wins big majority
-  const strong = { you:false, name:"S", squad:[U("Beast",25,10,"elite"),U("Beast",25,10,"elite"),U("Beast",25,10,"elite")] };
-  const weak   = { you:false, name:"W", squad:[U("Archer",16,5)] };
+  const strong = { you:false, name:"S", squad:[U("Melee",40,10),U("Melee",40,10),U("Melee",40,10)] };
+  const weak   = { you:false, name:"W", squad:[U("Ranged",16,5)] };
   let sw=0, N=3000, threw=0;
   for (let i=0;i<N;i++){ try{ if(T.simBattle(strong,weak,[])===strong) sw++; }catch(e){threw++;} }
   check("simBattle never throws", threw===0, `${threw} threw`);
   check("stronger squad wins >80%", sw/N>0.80, `${(100*sw/N).toFixed(1)}%`);
 
   // more units beats fewer, all else equal (3 identical vs 1 identical)
-  const three = { you:false, name:"3", squad:[U("Warrior",18,7),U("Warrior",18,7),U("Warrior",18,7)] };
-  const oneU  = { you:false, name:"1", squad:[U("Warrior",18,7)] };
+  const three = { you:false, name:"3", squad:[U("Melee",18,7),U("Melee",18,7),U("Melee",18,7)] };
+  const oneU  = { you:false, name:"1", squad:[U("Melee",18,7)] };
   let mw=0, M=3000;
   for (let i=0;i<M;i++){ if(T.simBattle(three,oneU,[])===three) mw++; }
   check("3 units beat 1 unit >90%", mw/M>0.90, `${(100*mw/M).toFixed(1)}%`);
 
   // mirror match ~50/50 (no seat bias)
-  const mkmir = () => ({ you:false, name:"m", squad:[U("Warrior",20,8),U("Archer",18,7)] });
+  const mkmir = () => ({ you:false, name:"m", squad:[U("Melee",20,8),U("Ranged",18,7)] });
   let aw=0, MM=4000;
   for (let i=0;i<MM;i++){ const a=mkmir(),b=mkmir(); a.name="A";b.name="B"; if(T.simBattle(a,b,[])===a) aw++; }
   const mr=aw/MM;
@@ -130,8 +119,8 @@ console.log("=== 3. simBattle: per-unit outcomes ===");
   // winner always finishes with >=1 unit alive (reconstruct from events)
   let badWinner=0, K=2000;
   for (let i=0;i<K;i++){
-    const a={you:false,name:"A",squad:[U("Warrior",20,8),U("Mage",14,9)]};
-    const b={you:false,name:"B",squad:[U("Beast",22,7),U("Rogue",12,8)]};
+    const a={you:false,name:"A",squad:[U("Melee",20,8),U("Ranged",14,9)]};
+    const b={you:false,name:"B",squad:[U("Melee",22,7),U("Ranged",12,8)]};
     const evs=[]; const w=T.simBattle(a,b,[],evs);
     // count deaths per side from events; winner's side should have < its unit count deaths
     const startEv = evs[0];
@@ -154,8 +143,8 @@ console.log("=== 4. simBattle: empty-squad safety + event shape ===");
   check("empty-vs-empty returns a player", got===500, `${got}/500`);
 
   // events: start carries per-unit arrays; hits reference indices; a ko exists
-  const a={you:false,name:"A",squad:[U("Warrior",20,8),U("Archer",16,6)]};
-  const b={you:false,name:"B",squad:[U("Mage",12,10)]};
+  const a={you:false,name:"A",squad:[U("Melee",20,8),U("Ranged",16,6)]};
+  const b={you:false,name:"B",squad:[U("Ranged",12,10)]};
   const evs=[]; T.simBattle(a,b,[],evs);
   const s=evs[0];
   check("start event has aUnits/bUnits arrays", Array.isArray(s.aUnits)&&Array.isArray(s.bUnits)&&s.aUnits.length===2&&s.bUnits.length===1);
@@ -183,45 +172,45 @@ console.log("=== 6. no signature abilities (removed) + plain armor damage ===");
   {
     let abilityEvents = 0, N = 120;
     const squads = [
-      [U("Beast",24,9)], [U("Mage",14,9)], [U("Rogue",14,9)], [U("Warrior",40,6)], [U("Archer",16,8)],
+      [U("Melee",40,9)], [U("Ranged",18,8)], [U("Healer",24,6)],
     ];
     for (let i = 0; i < N; i++) {
       for (const sq of squads) {
         const evs = [];
-        T.simBattle({you:false,name:"A",squad:sq}, {you:false,name:"B",squad:[U("Warrior",30,7)]}, [], evs);
+        T.simBattle({you:false,name:"A",squad:sq}, {you:false,name:"B",squad:[U("Melee",30,7)]}, [], evs);
         abilityEvents += evs.filter(e => e.kind === "ability").length;
       }
     }
     check("no ability events are emitted anymore", abilityEvents === 0, `${abilityEvents} seen`);
   }
 
-  // (2) Armor still reduces damage: a Warrior-stacked (armored) squad takes less
-  // damage from identical hits than a no-armor single Warrior. Measure average
-  // damage of hits landed on each over many fights.
+  // (2) Armor still reduces damage: a Melee-stacked (armored) squad takes less
+  // damage from identical hits than a no-armor single Melee. Armor is the Melee
+  // synergy, so 4 Melee carry it and a lone Melee does not.
   {
     function avgHitOnDefender(defSquad, N) {
       let tot = 0, n = 0;
       for (let i = 0; i < N; i++) {
         const evs = [];
-        // attacker: 3 plain Warriors; defender: the squad under test
-        T.simBattle({you:false,name:"A",squad:[U("Warrior",30,9),U("Warrior",30,9),U("Warrior",30,9)]},
+        // attacker: 3 plain Melee; defender: the squad under test
+        T.simBattle({you:false,name:"A",squad:[U("Melee",30,9),U("Melee",30,9),U("Melee",30,9)]},
                     {you:false,name:"B",squad:defSquad}, [], evs);
         evs.forEach(e => { if (e.kind === "hit" && e.side === "a") { tot += e.dmg; n++; } });
       }
       return n ? tot/n : 0;
     }
     const N = 120;
-    // armored defender: 4 Warriors (stacked armor synergy) vs an un-armored lone Beast
-    const armoredAvg = avgHitOnDefender([U("Warrior",30,6),U("Warrior",30,6),U("Warrior",30,6),U("Warrior",30,6)], N);
-    const softAvg    = avgHitOnDefender([U("Beast",30,6)], N);
+    // armored defender: 4 Melee (stacked armor synergy) vs an un-armored lone Melee
+    const armoredAvg = avgHitOnDefender([U("Melee",30,6),U("Melee",30,6),U("Melee",30,6),U("Melee",30,6)], N);
+    const softAvg    = avgHitOnDefender([U("Melee",30,6)], N);
     check("armor reduces incoming damage", armoredAvg < softAvg, `armored ${armoredAvg.toFixed(2)} < soft ${softAvg.toFixed(2)}`);
   }
 
   // (3) Units still deal damage and battles still resolve to a winner.
   {
     const evs = [];
-    const w = T.simBattle({you:false,name:"A",squad:[U("Rogue",18,10),U("Rogue",18,10)]},
-                          {you:false,name:"B",squad:[U("Archer",16,8)]}, [], evs);
+    const w = T.simBattle({you:false,name:"A",squad:[U("Ranged",18,10),U("Ranged",18,10)]},
+                          {you:false,name:"B",squad:[U("Ranged",16,8)]}, [], evs);
     const hits = evs.filter(e => e.kind === "hit").length;
     check("plain attacks still land", hits > 0, `${hits} hits`);
     check("battle still resolves to a winner", !!w, w && (w.name||"?"));
@@ -236,11 +225,11 @@ console.log("=== 6b. estimateValue (gold price anchor) ===");
   const sbv = { document: { getElementById: fakeEl, createElement: fakeEl }, Math, console }; sbv.window = sbv;
   vm.createContext(sbv); vm.runInContext(jsv, sbv, {filename:"gv"});
   const estv = sbv.window.__v.estimateValue;
-  check("estimateValue positive", estv(U("Warrior",20,8)) > 0);
-  check("higher stats -> higher value", estv(U("Beast",40,12)) > estv(U("Mage",10,8)));
-  check("elite worth more than same-stat common",
-    estv({type:"Warrior",hp:20,atk:8,tier:"elite"}) > estv({type:"Warrior",hp:20,atk:8,tier:"common"}));
-  check("value is an integer", Number.isInteger(estv(U("Rogue",17,11))));
+  check("estimateValue positive", estv(U("Melee",40,9)) > 0);
+  check("higher stats -> higher value", estv(U("Melee",40,12)) > estv(U("Ranged",10,8)));
+  check("more HP -> higher value (same type)",
+    estv(U("Melee",40,9)) > estv(U("Melee",20,9)));
+  check("value is an integer", Number.isInteger(estv(U("Ranged",18,8))));
 }
 
 console.log("=== 7. battle royale (simRoyale) ===");
@@ -256,8 +245,8 @@ console.log("=== 7. battle royale (simRoyale) ===");
   // placement is always a valid permutation of all players, no throws
   let bad=0, threw=0, N=400;
   for (let i=0;i<N;i++){
-    const pls=[P(0,"A",[U("Warrior",20,8),U("Mage",14,9)]),P(1,"B",[U("Beast",24,7)]),
-               P(2,"C",[U("Rogue",14,9),U("Archer",16,7)]),P(3,"D",[U("Warrior",20,8)])];
+    const pls=[P(0,"A",[U("Melee",40,9),U("Ranged",18,8)]),P(1,"B",[U("Healer",24,6)]),
+               P(2,"C",[U("Ranged",18,8),U("Melee",40,9)]),P(3,"D",[U("Melee",40,9)])];
     try { const place=R(pls,[], []); 
       if (place.length!==4 || new Set(place.map(p=>p.id)).size!==4) bad++;
     } catch(e){ threw++; }
@@ -268,8 +257,8 @@ console.log("=== 7. battle royale (simRoyale) ===");
   // a clearly dominant squad should place 1st the large majority of the time
   let first=0, M=400;
   for (let i=0;i<M;i++){
-    const strong=P(0,"STRONG",[U("Beast",30,12,"elite"),U("Beast",30,12,"elite"),U("Warrior",28,9)]);
-    const w1=P(1,"w1",[U("Archer",14,5)]), w2=P(2,"w2",[U("Mage",10,6)]), w3=P(3,"w3",[U("Rogue",12,6)]);
+    const strong=P(0,"STRONG",[U("Melee",40,12),U("Melee",40,12),U("Ranged",24,10)]);
+    const w1=P(1,"w1",[U("Ranged",10,5)]), w2=P(2,"w2",[U("Ranged",10,5)]), w3=P(3,"w3",[U("Melee",12,5)]);
     const place=R([strong,w1,w2,w3],[],[]);
     if (place[0].id===0) first++;
   }

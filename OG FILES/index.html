@@ -1,0 +1,2655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bluff Market - Auction Autobattler</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: radial-gradient(circle at 50% 15%, #1a2338, #0d1220 70%);
+    color: #f5f5f5;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px 12px 40px; user-select: none;
+  }
+  h1 { font-size: 30px; letter-spacing: 3px; margin-bottom: 2px;
+    background: linear-gradient(#ffe9a8, #e6a021 60%, #b8791a);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,.7)); font-weight: 900; }
+  .tagline { font-size: 13px; opacity: .72; margin-bottom: 14px; letter-spacing: 2px; text-transform: uppercase; }
+  #stage {
+    position: relative; width: 920px; max-width: 96vw; min-height: 560px;
+    background:
+      radial-gradient(120% 80% at 50% 0%, #1e2a44 0%, #141c2e 55%, #0f1526 100%);
+    border: 1px solid #46598a; border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06), 0 0 0 1px rgba(0,0,0,.4);
+    padding: 18px; display: flex; flex-direction: column;
+  }
+  button {
+    font: inherit; font-size: 16px; font-weight: bold; padding: 10px 22px;
+    border: none; border-radius: 8px; cursor: pointer;
+    background: linear-gradient(#ffd479,#e6a021); color: #2a1600;
+    box-shadow: 0 4px 0 #a86e00; transition: transform .06s;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a86e00; }
+  button:disabled { filter: grayscale(.7) brightness(.7); cursor: not-allowed; }
+  button.alt { background: linear-gradient(#8fb8ff,#3f6fd1); color: #fff; box-shadow: 0 4px 0 #23407d; }
+  button.alt:active { box-shadow: 0 1px 0 #23407d; }
+
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; flex: 1; text-align: center; }
+  .big { font-size: 40px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 3px 14px #000; }
+  .sub { font-size: 15px; opacity: .85; max-width: 600px; line-height: 1.6; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .round-tag { font-size: 14px; letter-spacing: 1px; color: #ffd479; font-weight: bold; }
+  .phase-tag { font-size: 12px; opacity: .7; letter-spacing: 1px; }
+
+  /* players strip */
+  .players { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; justify-content: center; }
+  .pcard {
+    flex: 1 1 180px; min-width: 160px; background: rgba(255,255,255,.04);
+    border: 2px solid #2a3550; border-radius: 10px; padding: 10px 12px;
+  }
+  .pcard.you { border-color: #ffd479; }
+  .pcard h3 { font-size: 14px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; }
+  .pcard .gold { color: #ffd479; font-weight: bold; }
+  .pcard .gold.hidden { color: #8a93a8; }
+  .pcard .trait-line { font-size: 11px; opacity: .8; margin-top: 2px; min-height: 14px; }
+  .pcard .pers { font-size: 10px; opacity: .55; letter-spacing: .5px; text-transform: uppercase; }
+  .pcard .wins { font-size: 11px; color: #7dff9b; }
+  .roster { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  .chip {
+    font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,.35);
+    border: 1px solid #3a4a6b;
+  }
+  .chip.Warrior { border-color: #d1452b; } .chip.Archer { border-color: #3fb37a; }
+  .chip.Mage { border-color: #6f8fff; } .chip.Beast { border-color: #d19b2b; }
+  .chip.Rogue { border-color: #b06fd1; }
+
+  /* auction */
+  .auction-wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+  .unit-card {
+    width: 230px; background: linear-gradient(160deg,#2a3a5c,#19233a); border: 1px solid #5a6ea0;
+    border-radius: 12px; padding: 16px; text-align: center;
+    box-shadow: 0 10px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .unit-card .uname { font-size: 20px; font-weight: 900; letter-spacing: 1px; }
+  .unit-card .uname.leg { color: #ffe9a8; text-shadow: 0 0 10px #ffcf5a, 0 0 2px #fff; }
+  .unit-card .utype { display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 20px; margin: 6px 0 10px; font-weight: bold; }
+  .ut.Warrior { background: #d1452b; } .ut.Archer { background: #2d8f5e; }
+  .ut.Mage { background: #4f6fd1; } .ut.Beast { background: #b5811e; } .ut.Rogue { background: #8f4fd1; }
+  .unit-card .ustats { font-size: 13px; line-height: 1.8; }
+  .unit-card .ustats b { color: #ffd479; }
+  .unit-card .uability { font-size: 11px; opacity: .85; margin-top: 8px; min-height: 24px; font-style: italic; }
+  .unit-card .uvalue { font-size: 12px; margin-top: 6px; color: #cfe0b0; }
+  .unit-card .uvalue b { color: #e8ffc0; }
+  .unit-card .uskill { font-size: 11px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a4a6b; line-height: 1.4; }
+  .unit-card .uskill b { color: #ffd479; }
+
+  .bid-panel { width: 260px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .bid-panel .mygold { font-size: 14px; }
+  .bid-panel .mygold b { color: #ffd479; font-size: 18px; }
+  .bidbox { display: flex; align-items: center; gap: 8px; }
+  .bidbox input {
+    width: 90px; font: inherit; font-size: 20px; text-align: center; padding: 6px;
+    border-radius: 8px; border: 2px solid #4a5d85; background: #0d1424; color: #ffd479; font-weight: bold;
+  }
+  .quickbids { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .quickbids button { font-size: 12px; padding: 5px 10px; }
+  .hint { font-size: 11px; opacity: .65; max-width: 240px; text-align: center; line-height: 1.5; }
+
+  .reveal { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 420px; margin: 0 auto; }
+  .reveal .rrow { display: flex; justify-content: space-between; padding: 7px 12px; border-radius: 7px; background: rgba(255,255,255,.05); font-size: 14px; }
+  .reveal .rrow.win { background: rgba(125,255,155,.14); border: 1px solid #2f7d4a; }
+  .reveal .rrow .bidv { font-weight: bold; color: #ffd479; }
+
+  /* battle log */
+  .battle-log { width: 100%; max-width: 620px; margin: 0 auto; max-height: 300px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .battle-log .lrow { padding: 5px 10px; border-radius: 5px; background: rgba(255,255,255,.04); line-height: 1.4; }
+  .battle-log .lrow.head { background: rgba(255,212,121,.12); color: #ffd479; font-weight: bold; }
+  .battle-log .lrow.win { background: rgba(125,255,155,.12); }
+  .battle-log .lrow.ko { color: #ff9b7d; }
+
+  .recap { width: 100%; max-width: 440px; margin: 0 auto 10px; font-size: 13px; }
+  .recap-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .recap-row > span:first-child { opacity: .7; white-space: nowrap; }
+  .recap-row > span:last-child { text-align: right; }
+  .standings { width: 100%; max-width: 440px; margin: 10px auto 0; }
+  .standings .srow { display: flex; justify-content: space-between; padding: 8px 14px; border-radius: 7px; margin-bottom: 4px; background: rgba(255,255,255,.05); }
+  .standings .srow.first { background: linear-gradient(90deg, rgba(255,212,121,.25), rgba(255,212,121,.05)); border: 1px solid #a86e00; }
+  .standings .srow .pts { color: #7dff9b; font-weight: bold; }
+
+  /* timed auction */
+  .timer-ring { font-size: 34px; font-weight: 900; color: #ffd479; letter-spacing: 1px; min-width: 70px; text-align: center; }
+  .timer-ring.low { color: #ff6b5a; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.12); } }
+  .current-bid { font-size: 15px; margin: 4px 0; }
+  .current-bid b { color: #ffd479; font-size: 22px; }
+  .leader-tag { font-size: 13px; opacity: .9; min-height: 18px; }
+  .leader-tag.you { color: #7dff9b; font-weight: bold; }
+  .timer-bar { width: 260px; max-width: 80vw; height: 8px; background: rgba(0,0,0,.4); border: 1px solid #000; border-radius: 5px; overflow: hidden; margin: 2px auto; }
+  .timer-bar > i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg,#7dff9b,#ffd479); transition: width .1s linear; }
+  .timer-bar > i.low { background: linear-gradient(90deg,#ff9b7d,#ff5a5a); }
+  .bid-feed { width: 300px; max-width: 86vw; height: 92px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 12px; margin: 4px auto 0; }
+  .bid-feed .bf { padding: 3px 9px; border-radius: 5px; background: rgba(255,255,255,.05); }
+  .bid-feed .bf.you { background: rgba(125,255,155,.14); }
+  .bid-feed .bf.win { background: rgba(255,212,121,.18); color: #ffd479; font-weight: bold; }
+  .snipe-banner { min-height: 22px; font-size: 15px; font-weight: 900; letter-spacing: 1px; text-align: center; }
+  .snipe-banner.snipe { color: #7dff9b; animation: pulse .4s infinite alternate; }
+  .snipe-banner.hold  { color: #ffd479; animation: pulse .5s infinite alternate; }
+  .snipe-banner.lost  { color: #ff6b5a; }
+  /* live synergy status during the auction */
+  .syn-status { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px auto 2px; max-width: 260px; }
+  .syn-pill { font-size: 10px; padding: 3px 8px; border-radius: 12px; border: 1px solid #3a4a6b; background: rgba(0,0,0,.3); }
+  .syn-pill.active { border-color: #7dff9b; color: #7dff9b; }
+  .syn-pill.close  { border-color: #ffd479; color: #ffd479; }
+  .raise-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+  .raise-row button { font-size: 14px; padding: 8px 16px; }
+  .raise-row button.out { background: linear-gradient(#b0565a,#8a3338); color: #fff; box-shadow: 0 4px 0 #5a2024; }
+
+  /* auction lineup preview */
+  .lineup { width: 100%; margin: 2px auto 12px; }
+  .lineup-label { font-size: 11px; letter-spacing: 1px; opacity: .6; text-align: center; margin-bottom: 5px; text-transform: uppercase; }
+  .lineup-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .mini {
+    width: 70px; border-radius: 8px; padding: 6px 4px; text-align: center;
+    background: rgba(255,255,255,.04); border: 1px solid #2a3550; font-size: 10px; position: relative;
+  }
+  .mini.now { border-color: #ffd479; box-shadow: 0 0 0 2px rgba(255,212,121,.3); background: rgba(255,212,121,.08); }
+  .mini.sold { opacity: .4; }
+  .mini.sold::after { content: "SOLD"; position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%) rotate(-12deg);
+    font-size: 11px; font-weight: 900; color: #ff9b7d; letter-spacing: 1px; }
+  .mini .mtype { display: inline-block; width: 100%; border-radius: 10px; font-size: 9px; font-weight: bold; padding: 1px 0; margin-bottom: 3px; }
+  .mini .mname { font-weight: bold; font-size: 11px; }
+  .mini .mstat { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; }
+  .mini .mstat span { font-size: 10px; font-weight: bold; border-radius: 3px; padding: 1px 0; }
+  .mini .mhp  { background: rgba(125,255,155,.14); color: #8fe6a8; }
+  .mini .matk { background: rgba(255,155,125,.14); color: #ff9b7d; }
+  .mini .mval { font-size: 10px; margin-top: 2px; color: #cfe0b0; font-weight: bold; }
+  .mini .mstar { color: #ffd479; }
+  .mini .mleg { color: #ffe9a8; text-shadow: 0 0 6px #ffcf5a; }
+  .mini.legendary { border-color: #ffcf5a; box-shadow: 0 0 10px rgba(255,207,90,.4); background: rgba(255,207,90,.08); }
+
+  /* battle canvas */
+  #battleCanvas { display: block; margin: 0 auto; background: linear-gradient(#1b2740,#0e1526);
+    border: 1px solid #46598a; border-radius: 10px; max-width: 96%;
+    box-shadow: 0 10px 30px rgba(0,0,0,.55), inset 0 0 40px rgba(0,0,0,.35); }
+  .kill-feed { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px; min-height: 18px; }
+  .kill-feed .kf { font-size: 12px; opacity: 0; animation: kfIn .35s ease forwards; }
+  .kill-feed .kf b { font-weight: bold; }
+  @keyframes kfIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: .9; transform: none; } }
+  .battle-subtitle { text-align: center; font-size: 13px; opacity: .85; margin-top: 6px; min-height: 18px; }
+  .vs-line { text-align: center; font-size: 15px; font-weight: bold; margin-bottom: 4px; }
+  .vs-line .me { color: #7dff9b; } .vs-line .foe { color: #ff9b7d; }
+
+  .footer-btns { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .menu-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .diff-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center; margin-bottom: 2px; }
+  .diff-label { font-size: 12px; opacity: .7; letter-spacing: 1px; }
+  .diff-btn { font-size: 13px; padding: 5px 14px; background: linear-gradient(#2a3a5c,#1b2740); color: #cdd8ee;
+    border: 1px solid #46598a; border-radius: 7px; box-shadow: none; }
+  .diff-btn:active { transform: translateY(1px); }
+  .diff-btn.sel { background: linear-gradient(#ffd479,#e6a021); color: #2a1600; border-color: #a86e00; font-weight: 900; }
+  .diff-blurb { font-size: 11px; opacity: .6; font-style: italic; min-width: 150px; text-align: left; }
+  .quick { font-size: 13px; padding: 7px 16px; opacity: .85; }
+  .stats-line { font-size: 12px; opacity: .85; margin-top: 10px; color: #cdd8ee; }
+  .stats-line b { color: #ffd479; }
+  .record-note { font-size: 13px; margin: 2px auto 4px; color: #7dff9b; font-weight: bold; min-height: 18px; }
+  .log-note { font-size: 12px; opacity: .6; text-align: center; margin-top: 8px; }
+  /* how-to-play panel */
+  .howto { text-align: left; max-width: 640px; max-height: 420px; overflow-y: auto; padding: 4px 10px;
+    font-size: 13px; line-height: 1.55; }
+  .howto h4 { color: #ffd479; font-size: 14px; letter-spacing: 1px; margin: 14px 0 5px; border-bottom: 1px solid #3a4a6b; padding-bottom: 3px; }
+  .howto h4:first-child { margin-top: 0; }
+  .howto ol { margin: 0 0 4px 18px; } .howto ul { margin: 0 0 4px 16px; list-style: none; padding: 0; }
+  .howto li { margin: 3px 0; }
+  .howto .tag { display: inline-block; min-width: 62px; font-weight: bold; color: #8fe6a8; }
+  .howto .abil { display: inline-block; min-width: 66px; font-weight: bold; }
+  .howto .ut { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 10px; font-weight: bold; margin-right: 6px; }
+  ::-webkit-scrollbar { width: 9px; } ::-webkit-scrollbar-thumb { background: #4a5d85; border-radius: 4px; }
+  /* live deploy bar + draggable troop bench */
+  #battleCanvas { cursor: crosshair; }
+  .deploy-bar { text-align: center; font-size: 13px; margin: 8px 0 4px; min-height: 20px; color: #cdd8ee; }
+  .deploy-bar .db-go { color: #ffd479; font-weight: bold; }
+  .deploy-bar .db-wait { opacity: .8; }
+  .deploy-bar b { color: #ffd479; }
+  .bench { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 34px; margin-bottom: 4px; }
+  .bench .bench-empty { font-size: 12px; opacity: .55; font-style: italic; }
+  .troop { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15;
+    font-size: 12px; padding: 5px 10px; background: linear-gradient(#27324f,#1b2740);
+    color: #cdd8ee; border: 1px solid #46598a; border-radius: 8px;
+    cursor: grab; box-shadow: none; min-width: 64px; }
+  .troop:active { cursor: grabbing; }
+  /* dev test panel */
+  .test-hint { font-size: 12px; opacity: .75; max-width: 620px; margin: 4px auto 10px; line-height: 1.5; }
+  .test-msg { font-size: 12px; color: #7dff9b; min-height: 16px; margin-top: 8px; }
+  .testpanel { max-width: 640px; max-height: 400px; overflow-y: auto; text-align: left; padding: 2px 8px; }
+  .testpanel h4 { color: #ffd479; font-size: 13px; letter-spacing: 1px; margin: 12px 0 6px; border-bottom: 1px solid #3a4a6b; padding-bottom: 3px; }
+  .testpanel h4:first-child { margin-top: 0; }
+  .tp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+  .tp-row .tp-name { min-width: 64px; font-weight: bold; font-size: 12px; }
+  .tp-field { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; opacity: .9; }
+  .tp-field label { opacity: .7; }
+  .testpanel input[type="number"] { width: 50px; font-size: 12px; padding: 2px 4px; background: #11182b;
+    color: #eef; border: 1px solid #46598a; border-radius: 5px; text-align: right; }
+  .testpanel input:focus { outline: none; border-color: #ffd479; }
+  .troop span { font-size: 10px; opacity: .72; }
+  .troop:hover:not(:disabled) { border-color: #ffd479; }
+  .troop.armed { background: linear-gradient(#ffd479,#e6a021); color: #2a1600; border-color: #a86e00; transform: translateY(-2px); }
+  .troop.armed b, .troop.armed span { color: #2a1600 !important; opacity: 1; }
+  .troop:disabled { opacity: .4; cursor: default; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>BLUFF MARKET</h1>
+  <div class="tagline">AUCTION AUTOBATTLER &mdash; bid with a poker face, win the war</div>
+
+  <div id="stage">
+    <!-- INTRO -->
+    <div id="scrIntro" class="center">
+      <div class="big">BLUFF MARKET</div>
+      <div class="sub">
+        You and 3 rivals fight over fighters at a <b>live timed auction</b> &mdash; the clock resets with every raise, so hold
+        your nerve. <b>Your gold is secret</b>, so bluff: scare rivals off early or snipe at the buzzer. Matching unit types
+        unlock <b>synergy bonuses</b>. Then your squads clash in an animated battle. Most points after 3 rounds takes the crown.
+      </div>
+      <div class="diff-row" id="diffRow">
+        <span class="diff-label">Difficulty:</span>
+        <button type="button" class="diff-btn" data-diff="easy">Easy</button>
+        <button type="button" class="diff-btn" data-diff="normal">Normal</button>
+        <button type="button" class="diff-btn" data-diff="hard">Hard</button>
+        <span class="diff-blurb" id="diffBlurb"></span>
+      </div>
+      <div class="menu-row">
+        <button id="btnStart" type="button">START</button>
+        <button id="btnHowTo" type="button" class="alt">HOW TO PLAY</button>
+        <button id="btnMute" type="button" class="alt" title="Toggle sound">🔊 SOUND</button>
+      </div>
+      <div class="menu-row">
+        <button id="btnQuick" type="button" class="alt quick" title="Skip the auction — watch a battle with random squads">⚡ QUICK BATTLE (test)</button>
+        <button id="btnTest" type="button" class="alt quick" title="Edit every unit's metrics for testing">🔧 TEST PANEL</button>
+      </div>
+      <div class="hint">Tip: rivals can see what you <i>won</i> and what you <i>paid</i> &mdash; but never how much gold you have left. Use that.</div>
+      <div class="stats-line" id="statsLine"></div>
+    </div>
+
+    <!-- HOW TO PLAY -->
+    <div id="scrHowTo" class="center hidden">
+      <div class="big" style="font-size:30px">HOW TO PLAY</div>
+      <div id="howToBody" class="howto"></div>
+      <button id="btnHowToBack" type="button">BACK</button>
+    </div>
+
+    <!-- TEST PANEL (edit every unit metric + global knobs) -->
+    <div id="scrTest" class="center hidden">
+      <div class="big" style="font-size:30px">🔧 TEST PANEL</div>
+      <div class="test-hint">Edit any value, then <b>Apply</b> — changes take effect next battle. These are for testing balance; <b>Reset</b> restores defaults. (Not saved between reloads.)</div>
+      <div id="testBody" class="testpanel"></div>
+      <div class="menu-row" style="margin-top:12px">
+        <button id="btnTestApply" type="button">APPLY</button>
+        <button id="btnTestReset" type="button" class="alt">RESET DEFAULTS</button>
+        <button id="btnTestBack" type="button" class="alt">BACK</button>
+      </div>
+      <div id="testMsg" class="test-msg"></div>
+    </div>
+
+    <!-- GAME -->
+    <div id="scrGame" class="hidden">
+      <div class="topbar">
+        <span class="round-tag" id="roundTag">ROUND 1 / 3</span>
+        <span class="phase-tag" id="phaseTag">AUCTION</span>
+      </div>
+      <div class="players" id="playersStrip"></div>
+      <div id="phaseBody"></div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="scrEnd" class="center hidden">
+      <div class="big" id="endTitle">CHAMPION</div>
+      <div class="sub" id="endSub"></div>
+      <div class="standings" id="endStandings"></div>
+      <button id="btnReplay" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+<script>
+"use strict";
+(function () {
+  // ---------- data ----------
+  const TYPES = ["Warrior", "Archer", "Mage", "Beast", "Rogue"];
+  const ABILITY = {
+    Warrior: "Tanky front-liner. Soaks damage.",
+    Archer:  "Hits from range before the clash.",
+    Mage:    "Burst damage, fragile.",
+    Beast:   "High health, wild swings.",
+    Rogue:   "Fast strikes, gets first hit."
+  };
+  // STACKING synergies: the advantage grows with EVERY same-type unit beyond
+  // the first (no 2/3 cap). synergyEffect returns the numeric buff for a count;
+  // synergyText renders it. Both combat (buildUnits) and UI read from here so
+  // they can never disagree. A lone unit (n<2) gets no synergy.
+  const SYN_STACK = {
+    Warrior: { per: 0.12, cap: 0.70 },   // armor (damage reduction) per extra unit
+    Mage:    { per: 0.13, cap: 1.20 },   // +attack fraction per extra unit
+    Beast:   { per: 0.15, cap: 1.50 },   // +hp fraction per extra unit
+    Rogue:   { per: 0.08, cap: 0.35 },   // +dodge chance per extra unit (first-strike at n>=2)
+    Archer:  { per: 1,    cap: 3 },       // opening volley shots per archer (min 1)
+  };
+  function synergyEffect(type, n) {
+    const s = SYN_STACK[type]; if (!s) return 0;
+    if (type === "Archer") return n >= 1 ? Math.min(s.cap, n) : 0;   // shots per archer
+    if (n < 2) return 0;
+    return Math.min(s.cap, s.per * (n - 1));
+  }
+  function synergyText(type, n) {
+    if (n < 2) return "";
+    if (type === "Warrior") return `+${Math.round(synergyEffect(type,n)*100)}% armor`;
+    if (type === "Mage")    return `+${Math.round(synergyEffect(type,n)*100)}% attack`;
+    if (type === "Beast")   return `+${Math.round(synergyEffect(type,n)*100)}% health`;
+    if (type === "Rogue")   return n >= 2 ? `first strike${synergyEffect(type,n)>0?` + ${Math.round(synergyEffect(type,n)*100)}% dodge`:""}` : "";
+    if (type === "Archer")  return `${synergyEffect(type,n)} volley shots each`;
+    return "";
+  }
+
+  // (legacy display table kept only for any old references; not used for stacking)
+  const SYNERGY = {
+    Warrior: { 2: "+20% squad armor", 3: "+40% squad armor" },
+    Archer:  { 2: "+1 opening volley", 3: "+2 opening volley (big)" },
+    Mage:    { 2: "+25% squad attack", 3: "+50% squad attack" },
+    Beast:   { 2: "+30% squad health", 3: "+60% squad health" },
+    Rogue:   { 2: "squad strikes first", 3: "strikes first + dodge" }
+  };
+  const NAMES = ["Grax","Vell","Mire","Dusk","Thorn","Kael","Bron","Zia","Ruk","Sable","Onyx","Pike","Fenn","Garr","Wisp","Lyle","Mox","Nara","Volk","Ash"];
+
+  // bidMul tuned down from (0.75/1.15/0.95) so a single player can win a fair
+  // share of 18 units against 3 rivals under the per-unit combat model (where
+  // unit COUNT matters a lot). Re-measured via test-diag.js.
+  const PERSONAS = [
+    { key: "cautious",  desc: "Cautious", bidMul: 0.58, bluffAmt: 0.10, overbid: 0.05 },
+    { key: "aggressive",desc: "Aggressive", bidMul: 0.88, bluffAmt: 0.25, overbid: 0.15 },
+    { key: "tricky",    desc: "Tricky", bidMul: 0.72, bluffAmt: 0.40, overbid: 0.10 }
+  ];
+
+  // ---------- state ----------
+  let players = [];      // {id,name,you,gold,squad:[],wins,points,persona}
+  let testMode = false;  // true during a QUICK BATTLE test run (stats not recorded)
+  let round = 1;
+  const MAX_ROUNDS = 3;
+  const UNITS_PER_ROUND = 8;    // kept at 8 — enough for synergies with 4 buyers, without dragging the timed auction
+  // per-type attack cooldown in ticks (lower = attacks more often). Module-scope
+  // so BOTH the offline sim (simRoyale) and the live deploy battle use the same values.
+  const COOLDOWN = { Rogue: 4, Archer: 5, Mage: 6, Warrior: 6, Beast: 7 };
+  let auctionQueue = [];
+  let roundLineup = [];     // full snapshot of this round's units (for the preview strip)
+  let lineupPos = 0;        // index of the unit currently/last on the block
+  let currentUnit = null;
+
+  const $ = (id) => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const randi = (a, b) => Math.floor(rand(a, b + 1));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- sound (Web Audio, synthesized — no asset files) ----------
+  // Fully optional and safe: no AudioContext (headless tests / old browsers) →
+  // every call is a no-op. Muted state persists. Audio can only start after a
+  // user gesture (browser autoplay policy), so we lazily create the context on
+  // the first click and resume it then.
+  const SND = {
+    ctx: null, muted: false, ready: false,
+    init() {
+      if (this.ready) return;
+      try { this.muted = localStorage.getItem("bluffMarket.muted") === "1"; } catch (e) {}
+      const AC = (typeof window !== "undefined") && (window.AudioContext || window.webkitAudioContext);
+      if (AC) { try { this.ctx = new AC(); } catch (e) { this.ctx = null; } }
+      this.ready = true;
+    },
+    resume() { if (this.ctx && this.ctx.state === "suspended") { try { this.ctx.resume(); } catch (e) {} } },
+    setMuted(m) { this.muted = m; try { localStorage.setItem("bluffMarket.muted", m ? "1" : "0"); } catch (e) {} },
+    // one synth voice: freq sweep + gain envelope
+    tone(freq, dur, type, vol, slideTo) {
+      if (this.muted || !this.ctx) return;
+      const c = this.ctx, t0 = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    },
+    bid()      { this.tone(520, 0.08, "square", 0.12, 680); },
+    youBid()   { this.tone(680, 0.10, "square", 0.16, 900); },
+    tick()     { this.tone(1100, 0.04, "sine", 0.08); },
+    hit()      { this.tone(180, 0.09, "triangle", 0.16, 90); },
+    bigHit()   { this.tone(110, 0.16, "sawtooth", 0.22, 55); },
+    elim()     { this.tone(300, 0.30, "sawtooth", 0.2, 70); },
+    seq(notes, type, vol, gap, dur) {
+      if (this.muted || !this.ctx) return;
+      const st = (typeof setTimeout === "function") ? setTimeout : null;
+      notes.forEach((f, i) => { const play = () => this.tone(f, dur, type, vol); if (st) st(play, i*gap); else play(); });
+    },
+    win()  { this.seq([523,659,784,1047], "triangle", 0.2, 110, 0.22); },
+    lose() { this.seq([440,330,247], "sine", 0.16, 140, 0.26); },
+    deploy()  { this.tone(620, 0.12, "triangle", 0.18, 880); },   // a troop hits the field
+    ready()   { this.tone(880, 0.06, "sine", 0.10, 1180); },      // a deploy slot just opened
+  };
+
+  // ---------- persistent stats (localStorage, safe if unavailable) ----------
+  // Gives the game a meta-layer: lifetime record + current/best win streak, so
+  // there's a reason to come back and a sense of improvement. Fully optional —
+  // if storage is blocked (private mode, file://), it degrades to in-memory.
+  const STATS_KEY = "bluffMarket.stats.v1";
+  const DEFAULT_STATS = { games: 0, wins: 0, firsts: 0, bestPlace: 4, streak: 0, bestStreak: 0 };
+  function loadStats() {
+    try { const raw = localStorage.getItem(STATS_KEY); if (raw) return Object.assign({}, DEFAULT_STATS, JSON.parse(raw)); }
+    catch (e) { /* storage blocked — fall through to defaults */ }
+    return Object.assign({}, DEFAULT_STATS);
+  }
+  function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
+  let stats = loadStats();
+  // record one finished game; returns {newBestStreak, newBestPlace} flags for the UI
+  function recordResult(place, totalPlayers) {
+    const won = place === 1;
+    const flags = { newBestStreak: false, newBestPlace: false };
+    stats.games++;
+    if (won) { stats.wins++; stats.firsts++; stats.streak++; if (stats.streak > stats.bestStreak) { stats.bestStreak = stats.streak; flags.newBestStreak = stats.bestStreak >= 2; } }
+    else { stats.streak = 0; }
+    if (place < stats.bestPlace) { stats.bestPlace = place; flags.newBestPlace = true; }
+    saveStats(stats);
+    return flags;
+  }
+  function statsLine() {
+    if (!stats.games) return "No games yet — your record will show here.";
+    const rate = Math.round(100 * stats.wins / stats.games);
+    return `Record: <b>${stats.wins}W</b> / ${stats.games} played (${rate}%) · best streak <b>${stats.bestStreak}</b>` +
+           (stats.streak >= 2 ? ` · on a <b>${stats.streak}</b>-win streak!` : "");
+  }
+
+  // ---------- difficulty ----------
+  // Scales two ALREADY-TUNED knobs: the player's starting gold and the rivals'
+  // bid aggression. Normal = the balanced defaults (unchanged, ~30% solo win).
+  // Easy gives you more gold + calmer rivals; Hard does the opposite.
+  const DIFFICULTY = {
+    easy:   { label: "Easy",   youGold: 1.30, aiBidMul: 0.85, blurb: "more gold, calmer rivals" },
+    normal: { label: "Normal", youGold: 1.00, aiBidMul: 1.00, blurb: "the balanced default" },
+    hard:   { label: "Hard",   youGold: 0.80, aiBidMul: 1.15, blurb: "less gold, hungrier rivals" },
+  };
+  let difficulty = "normal";
+  try { const d = localStorage.getItem("bluffMarket.difficulty"); if (d && DIFFICULTY[d]) difficulty = d; } catch (e) {}
+  function setDifficulty(d) { if (DIFFICULTY[d]) { difficulty = d; try { localStorage.setItem("bluffMarket.difficulty", d); } catch (e) {} } }
+  function diff() { return DIFFICULTY[difficulty]; }
+
+  // ---------- setup ----------
+  function newGame() {
+    testMode = false;
+    const d = diff();
+    const youGold = Math.round(TUNING.global.startGold * d.youGold);
+    const shuffledNames = [...NAMES].sort(() => Math.random() - 0.5);
+    players = [
+      { id: 0, name: "You", you: true, gold: youGold, squad: [], wins: 0, points: 0, persona: null }
+    ];
+    const personaPool = [...PERSONAS].sort(() => Math.random() - 0.5);
+    for (let i = 1; i <= 3; i++) {
+      players.push({
+        id: i, name: shuffledNames[i - 1], you: false, gold: TUNING.global.startGold,
+        squad: [], wins: 0, points: 0,
+        persona: personaPool[(i - 1) % personaPool.length],
+        apparentGold: TUNING.global.startGold
+      });
+    }
+    round = 1;
+    startRound();
+  }
+
+  // per-type stat leanings so the WIDER ranges feel intentional, not just noisy:
+  // [hpLo,hpHi, atkLo,atkHi]. Beasts are beefy, Mages hit hard but frail, etc.
+  const STAT_PROFILE = {
+    Warrior: [20, 34,  4, 10],   // durable, modest damage
+    Beast:   [24, 40,  5, 12],   // the big HP bruisers
+    Archer:  [12, 24,  6, 13],   // squishy, solid damage
+    Mage:    [10, 20,  8, 16],   // glass cannon
+    Rogue:   [12, 22,  7, 14]    // fast, fragile, hits hard
+  };
+
+  // ---------- LIVE TUNING (dev/test panel) ----------
+  // Every number the dev test panel can edit lives here, seeded from the real
+  // defaults so behaviour is identical until something is changed. All combat
+  // code reads from TUNING (not hardcoded literals), so edits take effect on the
+  // next battle. DEFAULT_TUNING is a frozen copy used by the panel's Reset.
+  const TUNING = {
+    perType: {
+      // hpLo,hpHi,atkLo,atkHi (HP/ATK roll range), plus range, speed, cooldown
+      Warrior: { hpLo:20, hpHi:34, atkLo:4,  atkHi:10, range:12, speed:42, cooldown:6 },
+      Beast:   { hpLo:24, hpHi:40, atkLo:5,  atkHi:12, range:12, speed:34, cooldown:7 },
+      Archer:  { hpLo:12, hpHi:24, atkLo:6,  atkHi:13, range:55, speed:42, cooldown:5 },
+      Mage:    { hpLo:10, hpHi:20, atkLo:8,  atkHi:16, range:42, speed:42, cooldown:6 },
+      Rogue:   { hpLo:12, hpHi:22, atkLo:7,  atkHi:14, range:12, speed:52, cooldown:4 },
+    },
+    global: {
+      startGold: 126,     // gold each player starts a round with
+      deployEvery: 5,     // seconds between a player's deploy slots
+      speedPxps: 3.2,     // movement px/sec per unit of `speed`
+      fightCap: 45,       // seconds before a stalemate is force-resolved
+      chaos: 0.12,        // 0 = always nearest target, 1 = always random
+    },
+  };
+  const DEFAULT_TUNING = JSON.parse(JSON.stringify(TUNING));
+  // keep the stat-profile array view in sync with TUNING (makeUnit reads this)
+  function statProfileFor(type){ const t=TUNING.perType[type]; return [t.hpLo, t.hpHi, t.atkLo, t.atkHi]; }
+  function cooldownFor(type){ const t=TUNING.perType[type]; return (t && t.cooldown) || 6; }
+  function makeUnit() {
+    const type = pick(TYPES);
+    // tier roll: ~5% legendary (monster), else ~20% elite, else common
+    const r = Math.random();
+    const tier = r < 0.05 ? "legendary" : r < 0.25 ? "elite" : "common";
+    const mult = tier === "legendary" ? 2.2 : tier === "elite" ? 1.6 : 1;
+    const [hLo, hHi, aLo, aHi] = statProfileFor(type);
+    return {
+      name: pick(NAMES),
+      type,
+      hp: Math.round(randi(hLo, hHi) * mult),
+      atk: Math.round(randi(aLo, aHi) * mult),
+      tier
+    };
+  }
+
+  function startRound() {
+    auctionQueue = [];
+    for (let i = 0; i < UNITS_PER_ROUND; i++) auctionQueue.push(makeUnit());
+    roundLineup = auctionQueue.slice();   // snapshot for the "coming up" preview
+    lineupPos = -1;                        // advanced to 0 when first unit comes up
+    $("scrIntro").classList.add("hidden");
+    $("scrEnd").classList.add("hidden");
+    $("scrGame").classList.remove("hidden");
+    $("roundTag").textContent = `ROUND ${round} / ${MAX_ROUNDS}`;
+    nextAuction();
+  }
+
+  // TEST SHORTCUT: skip the auction entirely and jump straight to a battle
+  // royale with randomly-filled squads, so the fighting can be watched without
+  // bidding through three rounds. Uses the real battle path, so what's shown is
+  // genuine. Each squad gets 3–6 random units (free).
+  function quickBattle() {
+    testMode = true;
+    const shuffledNames = [...NAMES].sort(() => Math.random() - 0.5);
+    players = [{ id: 0, name: "You", you: true, gold: 0, squad: [], wins: 0, points: 0, persona: null }];
+    const personaPool = [...PERSONAS].sort(() => Math.random() - 0.5);
+    for (let i = 1; i <= 3; i++) {
+      players.push({ id: i, name: shuffledNames[i - 1], you: false, gold: 0, squad: [], wins: 0, points: 0,
+        persona: personaPool[(i - 1) % personaPool.length], apparentGold: 0 });
+    }
+    players.forEach(p => { const n = randi(3, 6); for (let k = 0; k < n; k++) p.squad.push(makeUnit()); });
+    // make it a ONE-OFF: set the last round so the post-battle button is
+    // "SEE FINAL RESULT" (ends cleanly) rather than dropping into a real auction.
+    round = MAX_ROUNDS;
+    $("scrIntro").classList.add("hidden");
+    $("scrEnd").classList.add("hidden");
+    $("scrGame").classList.remove("hidden");
+    $("roundTag").textContent = `TEST BATTLE`;
+    startBattles();   // straight to the royale, skipping the auction
+  }
+
+  // ---------- players strip ----------
+  function renderPlayers(revealGold) {
+    const strip = $("playersStrip");
+    strip.innerHTML = "";
+    players.forEach(p => {
+      const card = document.createElement("div");
+      card.className = "pcard" + (p.you ? " you" : "");
+      const goldShown = p.you
+        ? `<span class="gold">${p.gold}g</span>`
+        : (revealGold
+            ? `<span class="gold">${p.gold}g</span>`
+            : `<span class="gold hidden">~${p.apparentGold}g?</span>`);
+      const syner = squadSynergies(p.squad);
+      const synTxt = syner.length ? syner.map(s => s.text).join(" · ") : "&nbsp;";
+      const roster = p.squad.map(u => `<span class="chip ${u.type}" title="${u.name} ${u.type} ${u.hp}hp/${u.atk}atk">${u.type[0]}${u.tier==='legendary'?'✦':u.tier==='elite'?'★':''}</span>`).join("");
+      card.innerHTML = `
+        <h3><span>${p.you ? "YOU" : p.name}</span> ${goldShown}</h3>
+        ${p.you ? "" : `<div class="pers">${p.persona.desc}</div>`}
+        <div class="wins">Points: ${p.points}</div>
+        <div class="roster">${roster || '<span style="opacity:.4;font-size:10px">no units yet</span>'}</div>
+        <div class="trait-line">${synTxt}</div>
+      `;
+      strip.appendChild(card);
+    });
+  }
+
+  function squadSynergies(squad) {
+    const counts = {};
+    squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
+    const out = [];
+    Object.keys(counts).forEach(t => {
+      const n = counts[t];
+      if (n >= 2) out.push({ type: t, n, text: `${t}×${n}: ${synergyText(t, n)}` });
+    });
+    return out;
+  }
+
+  // ---------- auction ----------
+  function nextAuction() {
+    if (auctionQueue.length === 0) { startBattles(); return; }
+    currentUnit = auctionQueue.shift();
+    lineupPos++;                              // advance the preview cursor
+    $("phaseTag").textContent = `AUCTION — ${auctionQueue.length + 1} unit(s) left this round`;
+    renderPlayers(false);
+    renderAuction();
+  }
+
+  // ----- timed ascending auction -----
+  // Each unit is sold live: a countdown runs, anyone can raise the high bid,
+  // and every raise resets the clock. When it hits zero the high bidder wins.
+  // AI rivals each hold a private price ceiling (from aiBid valuation) and
+  // counter-raise on short reaction delays, so bidding wars feel human.
+  const BASE_TIME = 10;   // seconds on first appearance
+  const RESET_TIME = 4;   // seconds the clock resets to after any raise
+  let auc = null;         // live auction state (null when none running)
+
+  function unitCeiling(p) {
+    // reuse aiBid as the rival's max willingness to pay for currentUnit
+    return aiBid(p, currentUnit);
+  }
+
+  // the "coming up" preview strip: all of this round's units face-up, with the
+  // current one highlighted, already-sold ones struck through, rest upcoming.
+  function renderLineup() {
+    const minis = roundLineup.map((u, i) => {
+      const state = i < lineupPos ? "sold" : (i === lineupPos ? "now" : "");
+      return `<div class="mini ${state} ${u.tier==='legendary'?'legendary':''}">
+        <span class="mtype ut ${u.type}">${u.type}</span>
+        <div class="mname">${u.name}${u.tier==='legendary'?' <span class="mleg">✦</span>':u.tier==='elite'?' <span class="mstar">★</span>':''}</div>
+        <div class="mstat"><span class="mhp">${u.hp} HP</span><span class="matk">${u.atk} ATK</span></div>
+        <div class="mval">~${estimateValue(u)}g</div>
+      </div>`;
+    }).join("");
+    return `<div class="lineup">
+      <div class="lineup-label">This round's lineup — ${roundLineup.length} units (plan your gold)</div>
+      <div class="lineup-row">${minis}</div>
+    </div>`;
+  }
+
+  function renderAuction() {
+    const u = currentUnit;
+    const you = players[0];
+    const body = $("phaseBody");
+    body.innerHTML = `
+      ${renderLineup()}
+      <div class="auction-wrap">
+        <div class="unit-card">
+          <div class="uname ${u.tier==='legendary'?'leg':''}">${u.name} ${u.tier === 'legendary' ? '✦' : u.tier === 'elite' ? '★' : ''}</div>
+          <div class="utype ut ${u.type}">${u.type}${u.tier === 'legendary' ? ' · LEGENDARY' : u.tier === 'elite' ? ' · ELITE' : ''}</div>
+          <div class="ustats">HP <b>${u.hp}</b> &nbsp;·&nbsp; ATK <b>${u.atk}</b></div>
+          <div class="uvalue">Est. value <b>~${estimateValue(u)}g</b></div>
+          <div class="uability">${ABILITY[u.type]}</div>
+        </div>
+        <div class="bid-panel">
+          <div class="mygold">Your gold: <b>${you.gold}g</b></div>
+          <div class="timer-ring" id="aucTimer">${BASE_TIME.toFixed(1)}</div>
+          <div class="timer-bar"><i id="aucBar"></i></div>
+          <div class="current-bid">High bid: <b id="aucHigh">0g</b></div>
+          <div class="leader-tag" id="aucLeader">No bids yet — going once…</div>
+          <div class="snipe-banner" id="snipeBanner"></div>
+          <div class="syn-status" id="synStatus"></div>
+          <div class="raise-row" id="raiseRow"></div>
+          <div class="bid-feed" id="bidFeed"></div>
+          <div class="hint">The clock resets on every raise. Your gold is hidden — bluff with your bids, snipe at the buzzer.</div>
+        </div>
+      </div>
+    `;
+    auc = {
+      high: 0, leader: null, time: BASE_TIME, running: true,
+      lastTick: Date.now(),
+      ceilings: {}, nextAiBid: {}, feed: []
+    };
+    // assign each AI a ceiling + initial reaction delay for THIS unit
+    players.forEach(p => {
+      if (p.you) return;
+      auc.ceilings[p.id] = unitCeiling(p);
+      auc.nextAiBid[p.id] = rand(0.3, 1.6); // seconds until first consideration
+    });
+    renderRaiseButtons();
+    renderSynStatus();
+    tickAuction();
+  }
+
+  // Live synergy read-out for the player: for each type, how many you own, and
+  // whether THIS unit would complete/extend a synergy. Makes bids meaningful.
+  function renderSynStatus() {
+    const el = $("synStatus"); if (!el) return;
+    const you = players[0];
+    const counts = {};
+    you.squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
+    const t = currentUnit.type;
+    const have = counts[t] || 0;
+    const pills = [];
+    // the current unit's type first, with a hint about what buying it unlocks
+    let hint = "", cls = "syn-pill";
+    if (have === 1) { hint = ` → buy for ${t}×2`; cls += " close"; }
+    else if (have === 2) { hint = ` → buy for ${t}×3!`; cls += " close"; }
+    else if (have >= 3) { hint = " (maxed)"; cls += " active"; }
+    pills.push(`<span class="${cls}">This: ${t} ×${have}${hint}</span>`);
+    // any already-active synergies
+    Object.keys(counts).forEach(tp => {
+      const n = counts[tp]; if (n >= 2) pills.push(`<span class="syn-pill active">${tp}×${n} ✓</span>`);
+    });
+    el.innerHTML = pills.join("");
+  }
+
+  function renderRaiseButtons() {
+    const you = players[0];
+    const row = $("raiseRow");
+    if (!row) return;
+    const nextMin = auc.high + 1;
+    const steps = [5, 10, 20];
+    let html = steps.map(s => {
+      const target = auc.high + s;
+      const dis = target > you.gold ? "disabled" : "";
+      return `<button type="button" class="raise" data-raise="${s}" ${dis}>+${s}</button>`;
+    }).join("");
+    // min-raise + all-in
+    const canMin = nextMin <= you.gold;
+    html += `<button type="button" class="raise alt" data-raise="min" ${canMin?"":"disabled"}>+1 (min)</button>`;
+    html += `<button type="button" class="raise alt" data-raise="all" ${you.gold>auc.high?"":"disabled"}>All in (${you.gold})</button>`;
+    row.innerHTML = html;
+    row.querySelectorAll("button").forEach(b => {
+      b.addEventListener("click", () => {
+        const r = b.dataset.raise;
+        let amt;
+        if (r === "all") amt = you.gold;
+        else if (r === "min") amt = auc.high + 1;
+        else amt = auc.high + parseInt(r, 10);
+        placeBid(players[0], amt);
+      });
+    });
+  }
+
+  function pushFeed(text, cls) {
+    auc.feed.push({ text, cls });
+    const feed = $("bidFeed");
+    if (!feed) return;
+    feed.innerHTML = auc.feed.slice(-12).map(f => `<div class="bf ${f.cls||""}">${f.text}</div>`).join("");
+    feed.scrollTop = 1e9;
+  }
+
+  function placeBid(p, amt) {
+    amt = Math.round(amt);
+    if (amt <= auc.high) return;              // must beat current high
+    if (amt > p.gold) amt = p.gold;           // cannot exceed real gold
+    if (amt <= auc.high) return;
+    auc.high = amt;
+    auc.leader = p;
+    auc.time = RESET_TIME;                      // reset the clock
+    const nm = p.you ? "You" : p.name;
+    pushFeed(`${nm} bid ${amt}g`, p.you ? "you" : "");
+    if (p.you) SND.youBid(); else SND.bid();
+    // schedule rivals to possibly counter after a reaction delay
+    players.forEach(q => {
+      if (q.you || q === p) return;
+      auc.nextAiBid[q.id] = rand(0.4, 1.8);
+    });
+    refreshAuctionUI();
+    renderRaiseButtons();
+  }
+
+  function refreshAuctionUI() {
+    const high = $("aucHigh"), lead = $("aucLeader");
+    if (high) high.textContent = auc.high + "g";
+    if (lead) {
+      if (!auc.leader) { lead.textContent = "No bids yet — going once…"; lead.className = "leader-tag"; }
+      else {
+        const you = auc.leader.you;
+        lead.textContent = (you ? "You lead" : auc.leader.name + " leads") +
+          (auc.time <= RESET_TIME ? " — going " + (auc.time < 2 ? "twice…" : "once…") : "");
+        lead.className = "leader-tag" + (you ? " you" : "");
+      }
+    }
+  }
+
+  function tickAuction() {
+    if (!auc || !auc.running) return;
+    const now = Date.now();
+    const dt = (now - auc.lastTick) / 1000;
+    auc.lastTick = now;
+    auc.time -= dt;
+
+    // AI decisions: each rival counts down its reaction timer, then decides
+    players.forEach(p => {
+      if (p.you || p === auc.leader) return;
+      auc.nextAiBid[p.id] -= dt;
+      if (auc.nextAiBid[p.id] > 0) return;
+      auc.nextAiBid[p.id] = rand(0.5, 1.9);   // reconsider again later
+      const ceil = auc.ceilings[p.id];
+      const nextBid = auc.high + randi(1, 6);
+      // willing to raise if next bid is within ceiling and affordable
+      if (nextBid <= ceil && nextBid <= p.gold) {
+        // tricky personas sometimes fake-push near their own ceiling to bait
+        const bait = p.persona.key === "tricky" && Math.random() < 0.18 && auc.high > ceil * 0.6;
+        if (!bait) placeBid(p, nextBid);
+        else pushFeed(`${p.name} hesitates…`, "");
+      }
+    });
+
+    // clock / UI
+    const t = Math.max(0, auc.time);
+    // tense ticking on each whole second while the clock is low
+    if (t < 3 && auc.leader) { const sec = Math.ceil(t); if (sec !== auc._lastTickSec) { auc._lastTickSec = sec; if (sec > 0) SND.tick(); } }
+    const timer = $("aucTimer"), bar = $("aucBar");
+    if (timer) { timer.textContent = t.toFixed(1); timer.className = "timer-ring" + (t < 2.5 ? " low" : ""); }
+    if (bar) {
+      const frac = clamp(t / (auc.leader ? RESET_TIME : BASE_TIME), 0, 1);
+      bar.style.width = (frac * 100) + "%";
+      bar.className = t < 2.5 ? "low" : "";
+    }
+    // snipe banner: an unmissable cue when the clock is running out
+    const snipe = $("snipeBanner");
+    if (snipe) {
+      const you = players[0];
+      if (t < 2.6 && auc.time > 0) {
+        if (auc.leader && auc.leader.you) { snipe.textContent = "GOING TWICE — you're winning it!"; snipe.className = "snipe-banner hold"; }
+        else if (auc.high + 1 <= you.gold) { snipe.textContent = "⚡ SNIPE NOW or lose it!"; snipe.className = "snipe-banner snipe"; }
+        else { snipe.textContent = "Priced out — can't afford to snipe"; snipe.className = "snipe-banner lost"; }
+      } else { snipe.textContent = ""; snipe.className = "snipe-banner"; }
+    }
+    refreshAuctionUI();
+
+    if (auc.time <= 0) { endAuction(); return; }
+    auc._raf = requestAnimationFrame(tickAuction);
+  }
+
+  function endAuction() {
+    auc.running = false;
+    if (auc._raf) cancelAnimationFrame(auc._raf);
+    const winner = auc.leader;
+    if (winner) {
+      winner.gold -= auc.high;
+      winner.squad.push(currentUnit);
+    }
+    // rivals project apparent gold (bluff) after each sale
+    players.forEach(p => {
+      if (!p.you) {
+        const bluff = p.persona.bluffAmt;
+        p.apparentGold = Math.round(p.gold * (1 + rand(-0.1, bluff)));
+      }
+    });
+    renderPlayers(false);
+    renderAuctionResult(winner);
+  }
+
+  function renderAuctionResult(winner) {
+    const body = $("phaseBody");
+    const u = currentUnit;
+    const feedRows = auc.feed.slice(-14).map(f => `<div class="bf ${f.cls||""}">${f.text}</div>`).join("");
+    body.innerHTML = `
+      <div class="center" style="gap:10px">
+        <div style="font-size:20px;font-weight:bold">${u.name} <span class="utype ut ${u.type}" style="font-size:11px">${u.type}</span></div>
+        <div class="sub" style="font-size:14px">${winner
+            ? `<b>${winner.you ? "You" : winner.name}</b> won ${u.name} for <b>${auc.high}g</b>.`
+            : "No bids — the unit goes unsold."}</div>
+        <div class="bid-feed" style="height:auto;max-height:150px">${feedRows}</div>
+        <button id="btnNext" type="button">NEXT</button>
+      </div>
+    `;
+    $("btnNext").addEventListener("click", nextAuction);
+  }
+
+  // Neutral market value of a unit in gold — the price anchor shown to the
+  // player. Same stat basis the AI uses, elite-adjusted, but WITHOUT persona or
+  // per-squad synergy fit (those are situational). Rounded to a tidy number.
+  function estimateValue(unit) {
+    let v = unit.hp * 0.6 + unit.atk * 1.4;
+    if (unit.tier === "legendary") v *= 1.35;
+    else if (unit.tier === "elite") v *= 1.2;
+    return Math.max(1, Math.round(v));
+  }
+
+  function aiBid(p, unit) {
+    // valuation: base on stats + synergy fit, scaled by persona
+    const statVal = unit.hp * 0.6 + unit.atk * 1.4;
+    let val = statVal;
+    // synergy desire: does this complete/extend a pair?
+    const counts = {};
+    p.squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
+    const have = counts[unit.type] || 0;
+    if (have === 1) val *= 1.6;      // completes a synergy pair
+    else if (have === 2) val *= 1.9; // pushes to the strong 3-set
+    if (unit.tier === "legendary") val *= 1.5;      // rivals covet legendaries
+    else if (unit.tier === "elite") val *= 1.2;
+
+    let bid = val * p.persona.bidMul * diff().aiBidMul * rand(0.7, 1.15);
+    // occasional overbid (nerve)
+    if (Math.random() < p.persona.overbid) bid *= rand(1.2, 1.5);
+    bid = Math.round(clamp(bid, 0, p.gold));
+    // cautious rivals sometimes pass low-value units
+    if (statVal < 14 && Math.random() < 0.4 && p.persona.key === "cautious") bid = 0;
+    return bid;
+  }
+
+  // ---------- battle (per-unit combat model) ----------
+  // Each unit keeps its OWN hp/atk through the fight. Synergies are applied as
+  // per-unit buffs up front, then units duel front-vs-front until one side is
+  // wiped. simBattle is the source of truth; it fills `log` (text) and, if
+  // `events` is given, a per-unit timeline the canvas replays exactly.
+
+  // squadSynergyTiers: {type: tier(0|2|3)} for a squad, shared by combat + UI.
+  function squadTiers(squad) {
+    const counts = {}, tiers = {};
+    squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
+    Object.keys(counts).forEach(t => { const n = counts[t]; tiers[t] = n >= 3 ? 3 : n >= 2 ? 2 : 0; });
+    return tiers;
+  }
+
+  // Turn a player's squad into an array of combat units with synergies baked
+  // into each unit's effective stats.
+  function buildUnits(p) {
+    const counts = {};
+    p.squad.forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
+    const warN = counts.Warrior||0, mageN = counts.Mage||0, beastN = counts.Beast||0, rogueN = counts.Rogue||0, archN = counts.Archer||0;
+    // STACKING: each buff scales with the full count, no 2/3 cap (just a ceiling)
+    const armor  = synergyEffect("Warrior", warN);        // 0..0.70
+    const atkMul = 1 + synergyEffect("Mage", mageN);      // 1..2.20
+    const hpMul  = 1 + synergyEffect("Beast", beastN);    // 1..2.50
+    const firstStrike = rogueN >= 2;
+    const dodge  = synergyEffect("Rogue", rogueN);        // 0..0.35
+    const archerShots = archN >= 1 ? synergyEffect("Archer", archN) : 1;  // shots per archer
+    return p.squad.map(u => {
+      const maxHp = Math.max(1, Math.round(u.hp * hpMul));
+      // attack range + move speed come from TUNING (dev panel can edit them).
+      const tune = TUNING.perType[u.type] || TUNING.perType.Warrior;
+      const range = tune.range;
+      const speed = tune.speed;
+      return {
+        type: u.type, tier: u.tier,
+        hp: maxHp, maxHp,
+        atk: Math.max(1, Math.round(u.atk * atkMul)),
+        armor, dodge, firstStrike,
+        isArcher: u.type === "Archer",
+        volleyShots: archerShots,        // how many opening shots THIS archer fires
+        bulwarkUsed: false,              // Warrior: first hit taken is halved (once)
+        range, speed, fx: 0, fy: 0       // combat position (seeded in simRoyale)
+      };
+    });
+  }
+
+  // Per-unit signature abilities (independent of synergies). Each type has one.
+  const ABILITY_NAME = {
+    Warrior: "Bulwark",  Archer: "First Volley", Mage: "Arcane Burst",
+    Beast:   "Frenzy",   Rogue:  "Backstab"
+  };
+  const ABILITY_TEXT = {
+    Warrior: "First hit it takes each battle is halved.",
+    Archer:  "Fires an opening shot before melee, even solo.",
+    Mage:    "~30% chance its attack bursts for +80% damage.",
+    Beast:   "Hits harder the more wounded it is (up to +50%).",
+    Rogue:   "~35% chance to ignore the enemy's armor and crit."
+  };
+
+  function aliveCount(units) { return units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0); }
+  function frontIndex(units) { for (let i = 0; i < units.length; i++) if (units[i].hp > 0) return i; return -1; }
+
+  // Shared arena geometry (canvas 640x300), used by BOTH the sim (authoritative
+  // unit positions) and the animation (rendering), so they always agree. Squads
+  // start clustered on a ring facing the centre; the sim then moves units.
+  const ARENA_W = 640, ARENA_H = 300;
+  // A few battle maps: each sets the floor SHAPE ("ellipse" | "rect" | "circle"),
+  // a radius scale, and a palette. Combat is unaffected — squads always spawn on
+  // a ring that fits inside every shape — so a map is purely scenery + boundary.
+  const MAPS = [
+    { name: "Dust Arena",  shape: "ellipse", rscale: 1.00, floor:["#6a5a3e","#54472f","#3a3022"], border:"#8a6f3a", grid:"rgba(0,0,0,.14)" },
+    { name: "Stone Keep",  shape: "rect",    rscale: 0.98, floor:["#5f6472","#474c59","#30343d"], border:"#8f98ad", grid:"rgba(0,0,0,.16)" },
+    { name: "Blood Pit",   shape: "circle",  rscale: 0.92, floor:["#6b4138","#512f29","#36201c"], border:"#a65a4a", grid:"rgba(0,0,0,.18)" },
+    { name: "Frost Field", shape: "ellipse", rscale: 1.00, floor:["#5b7488","#44596b","#2e3d4a"], border:"#9fc6e0", grid:"rgba(255,255,255,.08)" },
+    { name: "Verdant Ring",shape: "circle",  rscale: 0.95, floor:["#4f6a3e","#3c512f","#283621"], border:"#7fae55", grid:"rgba(0,0,0,.15)" },
+  ];
+  let currentMap = MAPS[0];
+  function pickMap() { currentMap = pick(MAPS); return currentMap; }
+
+  function arenaLayout(nSquads) {
+    const rs = (currentMap && currentMap.rscale) || 1;
+    const cx = ARENA_W/2, cy = ARENA_H/2 + 8, rx = ARENA_W*0.40*rs, ry = ARENA_H*0.38*rs;
+    return { cx, cy, rx, ry,
+      squadCentre(slot) {
+        const ang = Math.PI/2 + (slot / nSquads) * Math.PI * 2;   // slot 0 = bottom
+        return { x: cx + Math.cos(ang)*rx*0.95, y: cy + Math.sin(ang)*ry*0.95, ang };  // spawn near the edge → longer approach, more movement
+      }
+    };
+  }
+  function dist(ax, ay, bx, by) { const dx = ax-bx, dy = ay-by; return Math.sqrt(dx*dx + dy*dy); }
+
+  function simBattle(a, b, log, events) {
+    const aU = buildUnits(a), bU = buildUnits(b);
+    const aName = a.you ? "You" : a.name, bName = b.you ? "You" : b.name;
+    const ev = (e) => { if (events) events.push(e); };
+
+    // guard: an empty squad fields a single frail conscript so battles resolve
+    if (aU.length === 0) aU.push({ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
+    if (bU.length === 0) bU.push({ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1 });
+
+    log.push({ cls: "head", text: `${aName} (${aliveCount(aU)}u) vs ${bName} (${aliveCount(bU)}u)` });
+    ev({ kind: "start",
+         aUnits: aU.map(u => ({ type:u.type, tier:u.tier, hp:u.hp, maxHp:u.maxHp })),
+         bUnits: bU.map(u => ({ type:u.type, tier:u.tier, hp:u.hp, maxHp:u.maxHp })),
+         aName, bName });
+
+    // pick a target for an attacker: the living enemy with the lowest HP
+    // (focus-fire), with a little randomness so it's not perfectly robotic.
+    function pickTarget(defUnits) {
+      const living = [];
+      for (let i = 0; i < defUnits.length; i++) if (defUnits[i].hp > 0) living.push(i);
+      if (!living.length) return -1;
+      if (Math.random() < 0.25) return living[Math.floor(Math.random() * living.length)];
+      let best = living[0];
+      for (const i of living) if (defUnits[i].hp < defUnits[best].hp) best = i;
+      return best;
+    }
+
+    // apply a hit from attacker unit onto a CHOSEN defender (defIdx); if none
+    // given, it picks its own target. Each unit attacks independently.
+    function strike(side, atkUnit, atkIdx, defUnits, defSideKey, isVolley, defIdx) {
+      const di = (defIdx == null || defUnits[defIdx] == null || defUnits[defIdx].hp <= 0)
+        ? pickTarget(defUnits) : defIdx;
+      if (di < 0) return;
+      const def = defUnits[di];
+      if (def.dodge && Math.random() < def.dodge) {
+        log.push({ text: `${side === "a" ? aName : bName}'s ${atkUnit.type} attacks — ${def.type} dodges!` });
+        ev({ kind: "dodge", side, ai: atkIdx, di });
+        return;
+      }
+      // No signature abilities: a plain attack reduced by the target's armor.
+      let dmg = atkUnit.atk * (1 - def.armor);
+      if (isVolley) dmg *= 0.6; // volley arrows are a softening shot, not full melee
+      def.hp -= dmg;
+      ev({ kind: "hit", side, ai: atkIdx, di, dmg, defHp: Math.max(0, def.hp), volley: !!isVolley });
+      log.push({ text: `${side === "a" ? aName : bName}'s ${atkUnit.type} hits ${def.type} for ${Math.round(dmg)}.` });
+      if (def.hp <= 0) {
+        ev({ kind: "death", side: defSideKey, ui: di });
+        log.push({ cls: "ko", text: `${defSideKey === "a" ? aName : bName}'s ${def.type} falls.` });
+      }
+    }
+
+    // (No opening volley / First Volley ability — abilities removed.)
+
+    // melee: EVERY living unit acts each round, independently, choosing its own
+    // target. Rogue first-strike makes that side's units act first in the round.
+    const aFS = aU.some(u => u.firstStrike), bFS = bU.some(u => u.firstStrike);
+    // ev({round}) markers let the animation group a round's simultaneous blows.
+    let round = 0;
+    while (aliveCount(aU) > 0 && aliveCount(bU) > 0 && round < 200) {
+      round++;
+      ev({ kind: "round", n: round });
+      // build the action order for this round: all living a-units and b-units.
+      // first-strike side acts first; otherwise interleave for a fair feel.
+      const aActors = aU.map((u,i)=>({u,i,side:"a"})).filter(x=>x.u.hp>0);
+      const bActors = bU.map((u,i)=>({u,i,side:"b"})).filter(x=>x.u.hp>0);
+      let order;
+      if (aFS && !bFS) order = [...aActors, ...bActors];
+      else if (bFS && !aFS) order = [...bActors, ...aActors];
+      else {
+        // neither side has first-strike: interleave, but randomize which side
+        // leads each round so there's NO seat bias (otherwise A always strikes
+        // first and wins mirror matches ~89% of the time).
+        const aLead = Math.random() < 0.5;
+        const first = aLead ? aActors : bActors, second = aLead ? bActors : aActors;
+        order = []; const n = Math.max(first.length, second.length);
+        for (let k=0;k<n;k++){ if(first[k])order.push(first[k]); if(second[k])order.push(second[k]); }
+      }
+      for (const act of order) {
+        if (act.u.hp <= 0) continue;                 // died earlier this round
+        const defUnits = act.side === "a" ? bU : aU;
+        const defKey   = act.side === "a" ? "b" : "a";
+        if (aliveCount(defUnits) === 0) break;        // enemy wiped mid-round
+        strike(act.side, act.u, act.i, defUnits, defKey, false);
+      }
+    }
+
+    let winner;
+    const aAlive = aliveCount(aU), bAlive = aliveCount(bU);
+    if (aAlive > 0 && bAlive === 0) winner = a;
+    else if (bAlive > 0 && aAlive === 0) winner = b;
+    else if (aAlive !== bAlive) winner = aAlive > bAlive ? a : b;      // timeout: more units left
+    else { // both empty or equal stall: total remaining hp, then coin flip
+      const aRem = aU.reduce((s,u)=>s+Math.max(0,u.hp),0), bRem = bU.reduce((s,u)=>s+Math.max(0,u.hp),0);
+      winner = aRem === bRem ? (Math.random()<0.5?a:b) : (aRem>bRem?a:b);
+    }
+    log.push({ cls: "ko", text: `${(winner.you ? "You" : winner.name)} win${winner.you ? "" : "s"} the clash.` });
+    ev({ kind: "ko", winSide: winner === a ? "a" : "b" });
+    return winner;
+  }
+
+  // ---------- BATTLE ROYALE: all squads fight at once in one arena ----------
+  // Every living unit targets the weakest living enemy unit from ANY other
+  // player. Players are eliminated when their whole squad falls; the last
+  // standing wins. Returns placement (1st..Nth) by reverse elimination order.
+  // Events are keyed by player index (pi/ui for attacker, tpi/tui for target).
+  function simRoyale(playerList, log, events) {
+    const ev = (e) => { if (events) events.push(e); };
+    pickMap();   // choose this battle's map (sets arena radius scale + scenery)
+    // build each squad's combat units
+    const squads = playerList.map((p, pi) => {
+      let units = buildUnits(p);
+      if (units.length === 0) units = [{ type:"Warrior", tier:"common", hp:1, maxHp:1, atk:1, armor:0, dodge:0, firstStrike:false, isArcher:false, volleyShots:1, bulwarkUsed:false }];
+      return { pi, player: p, name: p.you ? "You" : p.name, you: p.you, units };
+    });
+    const sqAlive = (s) => s.units.reduce((n,u)=>n+(u.hp>0?1:0),0);
+    const livingSquads = () => squads.filter(s => sqAlive(s) > 0);
+
+    // seed each unit's field position: squads clustered on the arena ring.
+    const layout = arenaLayout(squads.length);
+    squads.forEach((s, slot) => {
+      const c = layout.squadCentre(slot);
+      const n = s.units.length, perRow = Math.ceil(Math.sqrt(n)), gap = 20;
+      s.units.forEach((u, i) => {
+        const gx = (i % perRow) - (perRow - 1) / 2;
+        const gy = Math.floor(i / perRow) - (Math.ceil(n / perRow) - 1) / 2;
+        u.fx = c.x + gx * gap; u.fy = c.y + gy * gap;
+      });
+    });
+
+    ev({ kind: "start", map: currentMap, squads: squads.map(s => ({
+      pi: s.pi, name: s.name, you: s.you,
+      units: s.units.map(u => ({ type:u.type, tier:u.tier, hp:u.hp, maxHp:u.maxHp, fx:u.fx, fy:u.fy, range:u.range }))
+    })) });
+    log.push({ cls:"head", text: `Battle royale: ${squads.map(s=>`${s.name} (${sqAlive(s)}u)`).join(" vs ")}` });
+
+    // Target the CLOSEST living enemy unit from any OTHER squad (by field
+    // distance). TUNING.global.chaos keeps its meaning: a small chance to pick a random enemy
+    // instead of the nearest, so the free-for-all still scatters a bit.
+    function pickTarget(attackerSquad, from) {
+      const cands = [];
+      for (const s of squads) {
+        if (s === attackerSquad || sqAlive(s) === 0) continue;
+        for (let ui = 0; ui < s.units.length; ui++) {
+          if (s.units[ui].hp > 0) cands.push({ s, ui, u: s.units[ui] });
+        }
+      }
+      if (!cands.length) return null;
+      if (Math.random() < TUNING.global.chaos) return cands[Math.floor(Math.random() * cands.length)];
+      let best = null, bestD = Infinity;
+      for (const c of cands) {
+        const d = dist(from.fx, from.fy, c.u.fx, c.u.fy);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      return best;
+    }
+
+    const eliminationOrder = []; // squads in the order they are wiped out
+    function checkElims() {
+      for (const s of squads) {
+        if (!s._out && sqAlive(s) === 0) {
+          s._out = true; eliminationOrder.push(s);
+          ev({ kind: "eliminated", pi: s.pi });
+          log.push({ cls:"ko", text: `${s.name} is eliminated.` });
+        }
+      }
+    }
+
+    function strike(atkSquad, atkUnit, atkUi, isVolley, preTgt) {
+      const tgt = preTgt || pickTarget(atkSquad, atkUnit);
+      if (!tgt) return;
+      const def = tgt.u, defSquad = tgt.s, di = tgt.ui;
+      if (def.dodge && Math.random() < def.dodge) {
+        ev({ kind:"dodge", pi: atkSquad.pi, ui: atkUi, tpi: defSquad.pi, tui: di });
+        return;
+      }
+      // No signature abilities: a plain attack reduced by the target's armor.
+      // Each type still differs by its base stats, range and attack cadence.
+      const dmg = atkUnit.atk * (1 - def.armor);
+      def.hp -= dmg;
+      ev({ kind:"hit", pi: atkSquad.pi, ui: atkUi, tpi: defSquad.pi, tui: di, dmg, defHp: Math.max(0,def.hp), volley: !!isVolley,
+           afx: atkUnit.fx, afy: atkUnit.fy });   // attacker's true position, so the animation attacks from the right spot
+      if (def.hp <= 0) { ev({ kind:"death", pi: defSquad.pi, ui: di }); }
+    }
+
+    checkElims();
+
+    // REAL-TIME-ish TICK SIM: no shared turns. Every unit runs on its OWN
+    // attack cooldown and moves a little each tick, so units move and shoot
+    // independently — a fast Rogue strikes more often, an Archer fires on its
+    // own timer while kiting. Deterministic sim; emits the same move/hit event
+    // stream the animation replays. `move` events are throttled so the stream
+    // stays light.
+    // COOLDOWN is module-scope (shared with the live deploy battle).
+    squads.forEach(s => s.units.forEach(u => {
+      u.cd = (u.firstStrike ? 1 : 2) + Math.floor(Math.random()*3);  // staggered start so they don't all fire in sync
+      u.moveAccum = 0;
+    }));
+    const MOVE_SCALE = 0.32;        // per-tick fraction of a unit's `speed` (more movement than before)
+    let tick = 0;
+    while (livingSquads().length > 1 && tick < 4000) {
+      tick++;
+      // units act in a shuffled order each tick so there's no fixed priority
+      const actors = [];
+      squads.forEach(s => { if (sqAlive(s)) s.units.forEach((u,ui) => { if (u.hp>0) actors.push({ s, u, ui }); }); });
+      for (let i=actors.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [actors[i],actors[j]]=[actors[j],actors[i]]; }
+      for (const act of actors) {
+        const u = act.u;
+        if (u.hp <= 0) continue;
+        if (livingSquads().length <= 1) break;
+        const tgt = pickTarget(act.s, u);
+        if (!tgt) continue;
+        const d = dist(u.fx, u.fy, tgt.u.fx, tgt.u.fy) || 0.001;
+        const ranged = (u.type === "Archer" || u.type === "Mage");
+        // ranged units keep spacing: if an enemy crowds inside this distance
+        // they back off while still shooting, so the field keeps moving and
+        // archers/mages don't just stand on top of melee.
+        const kiteDist = ranged ? u.range * 0.6 : 0;
+        let moved = false;
+        if (ranged && d < kiteDist) {
+          // enemy too close: step AWAY from it (kite) at the unit's own speed,
+          // then still attack this tick if the cooldown is ready.
+          const step = Math.min(u.speed * MOVE_SCALE, kiteDist - d);
+          const nx = u.fx + (u.fx - tgt.u.fx) / d * step;
+          const ny = u.fy + (u.fy - tgt.u.fy) / d * step;
+          // stay inside the arena so kiters don't walk off the floor
+          u.fx = clamp(nx, ARENA_W*0.06, ARENA_W*0.94);
+          u.fy = clamp(ny, ARENA_H*0.10, ARENA_H*0.92);
+          moved = true;
+          if (u.cd <= 0) { strike(act.s, u, act.ui, false, tgt); u.cd = cooldownFor(u.type); checkElims(); }
+        } else if (d <= u.range) {
+          // in range: attack when this unit's own cooldown is ready
+          if (u.cd <= 0) {
+            strike(act.s, u, act.ui, false, tgt);
+            u.cd = cooldownFor(u.type);
+            checkElims();
+          }
+        } else {
+          // out of range: close distance each tick at the unit's own speed
+          // (Rogues dart, Beasts lumber). Throttle move events so the stream
+          // stays light but movement still reads as near-continuous.
+          const step = Math.min(u.speed * MOVE_SCALE, d - u.range + 1);
+          u.fx += (tgt.u.fx - u.fx) / d * step;
+          u.fy += (tgt.u.fy - u.fy) / d * step;
+          moved = true;
+        }
+        if (moved) {
+          u.moveAccum += u.speed * MOVE_SCALE;
+          if (u.moveAccum >= 10) { u.moveAccum = 0; ev({ kind:"move", pi: act.s.pi, ui: act.ui, fx: u.fx, fy: u.fy }); }
+        }
+        if (u.cd > 0) u.cd--;
+      }
+    }
+
+    // any squads still alive at the end tie for the top placements by remaining HP
+    const survivors = livingSquads().sort((a,b) =>
+      b.units.reduce((s,u)=>s+Math.max(0,u.hp),0) - a.units.reduce((s,u)=>s+Math.max(0,u.hp),0));
+    // placement: survivors first (by hp), then eliminated in REVERSE order
+    const placement = [...survivors, ...eliminationOrder.slice().reverse()];
+    ev({ kind:"done", order: placement.map(s => s.pi) });
+    log.push({ cls:"win", text: `Winner: ${placement[0].name}.` });
+    return placement.map(s => s.player);   // 1st .. Nth
+  }
+
+  // one royale per round; results decided up front, then animated.
+  let royale = null;      // { events, placement }
+
+  // Battle phase = LIVE DRAG-AND-DROP DEPLOYMENT. Each player's won squad is an
+  // INVENTORY (not yet on the field). Every TUNING.global.deployEvery seconds each player may
+  // place one troop: YOU drag/click one of yours anywhere onto the arena; the
+  // AIs auto-pick and auto-place on their side. Placed troops fight in real time
+  // (same per-unit combat + kiting as simRoyale). A player is OUT when their
+  // inventory is empty AND all their placed troops are dead. Last army standing
+  // wins → same placement/points/next-round handoff as before (finishRoyaleUI).
+  function startBattles() {
+    $("phaseTag").textContent = "BATTLE";
+    renderPlayers(true); // reveal gold now that auction is over
+    renderBattleStage();
+  }
+
+  function renderBattleStage() {
+    const body = $("phaseBody");
+    body.innerHTML = `
+      <div style="text-align:center;font-size:17px;font-weight:bold;color:#ffd479;margin-bottom:6px">
+        ROUND ${round} — DEPLOY YOUR TROOPS (last army standing wins)
+      </div>
+      <div class="vs-line" id="vsLine"></div>
+      <canvas id="battleCanvas" width="640" height="300"></canvas>
+      <div class="deploy-bar" id="deployBar"></div>
+      <div class="bench" id="bench"></div>
+      <div class="kill-feed" id="killFeed"></div>
+      <div class="battle-subtitle" id="battleSub"></div>
+      <div class="footer-btns">
+        <button id="btnAuto" type="button" class="alt">⏩ AUTO-DEPLOY REST</button>
+        <button id="btnRanges" type="button" class="alt"></button>
+      </div>
+    `;
+    const rb = $("btnRanges");
+    const setRangesLabel = () => { rb.textContent = showRanges ? "◎ RANGES: ON" : "◎ RANGES: OFF"; };
+    setRangesLabel();
+    rb.addEventListener("click", () => { showRanges = !showRanges; try { localStorage.setItem("bluffMarket.ranges", showRanges ? "1" : "0"); } catch (e) {} setRangesLabel(); });
+    startLiveBattle();
+  }
+
+  // Build the live battle: inventories, field state, the deploy clock, the
+  // drag-and-drop handlers, and the per-frame tick+render loop.
+  function startLiveBattle() {
+    animState.skip = false;
+    const cv = $("battleCanvas");
+    const ctx = cv && cv.getContext ? cv.getContext("2d") : null;
+    pickMap();
+    const MAP = currentMap;
+    const W = ARENA_W, H = ARENA_H;
+    const rs = (MAP.rscale || 1);
+    const ARENA = { cx: W/2, cy: H/2 + 8, rx: W*0.40*rs, ry: H*0.38*rs, shape: MAP.shape };
+    const layout = arenaLayout(players.length);
+
+    // each squad: its player, a colour, an INVENTORY (built units, unplaced),
+    // and FIELD units (deployed, fighting). `out` once inventory empty + field dead.
+    const squads = players.map((p, pi) => {
+      const inv = buildUnits(p);
+      inv.forEach(u => { u.bob = Math.random()*Math.PI*2; });   // render phase
+      return {
+        pi, player: p, name: p.you ? "You" : p.name, you: p.you,
+        pal: SLOT_COLORS[pi % SLOT_COLORS.length],
+        inv, field: [], deployTimer: (p.you ? 0 : pi*0.6),  // AIs stagger slightly
+        out: false, placedAny: false,
+      };
+    });
+    const you = squads.find(s => s.you);
+
+    const vs = $("vsLine");
+    if (vs) vs.innerHTML = squads.map(s =>
+      `<span style="color:${s.pal.col}">${s.you?'YOU':s.name}</span>`).join(' &nbsp;·&nbsp; ')
+      + (MAP.name ? ` <span style="opacity:.55;font-size:12px">— ${MAP.name}</span>` : "");
+
+    const sqAlive = (s) => s.field.reduce((n,u)=>n+(u.hp>0?1:0),0);
+    const isOut   = (s) => s.inv.length === 0 && sqAlive(s) === 0 && s.placedAny;
+    const living  = () => squads.filter(s => !s.out);
+    const eliminationOrder = [];
+
+    // deploy one unit from a squad's inventory onto the field at (fx,fy).
+    function deployUnit(s, u, fx, fy) {
+      const i = s.inv.indexOf(u); if (i < 0) return;
+      s.inv.splice(i, 1);
+      // keep the drop point INSIDE the floor (units off the field die now), so a
+      // rim/corner placement is pulled toward centre until it's on the arena.
+      let px = clamp(fx, ARENA.cx-ARENA.rx+6, ARENA.cx+ARENA.rx-6);
+      let py = clamp(fy, ARENA.cy-ARENA.ry+6, ARENA.cy+ARENA.ry-6);
+      let guard = 0;
+      while (!inArena(px, py) && guard++ < 24) { px += (ARENA.cx-px)*0.12; py += (ARENA.cy-py)*0.12; }
+      u.fx = px; u.fy = py;
+      u.x = u.fx; u.y = u.fy; u.hd = Math.atan2(ARENA.cy-u.fy, ARENA.cx-u.fx);
+      u.cd = (u.firstStrike ? 1 : 2) + Math.floor(Math.random()*3);
+      u.moveAccum = 0; u.atk = 0; u.hurt = 0; u.deadT = 0; u.walk = 0;
+      u.mv = 0; u.mvx = 0; u.mvy = 0; u.mvStop = null;   // continuous-move intent (set by tickSim)
+      s.field.push(u); s.placedAny = true;
+      SND.deploy();
+    }
+
+    // AI picks what to deploy and where: lead with a tanky/front unit, drop near
+    // its own spawn ring but nudged toward the arena centre so it advances.
+    function aiDeploy(s) {
+      if (!s.inv.length) return;
+      const order = { Warrior:0, Beast:1, Rogue:2, Archer:3, Mage:4 };
+      const u = s.inv.slice().sort((a,b)=>(order[a.type]??9)-(order[b.type]??9))[0];
+      const c = layout.squadCentre(s.pi);
+      const jitter = () => rand(-26, 26);
+      // bias a little toward centre so AI troops don't all stack on the rim
+      const fx = c.x + (ARENA.cx - c.x)*0.18 + jitter();
+      const fy = c.y + (ARENA.cy - c.y)*0.18 + jitter();
+      deployUnit(s, u, fx, fy);
+    }
+
+    // ---- live combat tick (shared math with simRoyale: nearest target, kite,
+    // close, strike with the same abilities/armor/dodge). The tick DECIDES;
+    // movement is integrated continuously every frame by moveStep(dt). ----
+    function pickTargetLive(att) {
+      const cands = [];
+      for (const s of squads) { if (s === att.s) continue;
+        for (const u of s.field) if (u.hp > 0) cands.push({ s, u }); }
+      if (!cands.length) return null;
+      if (Math.random() < TUNING.global.chaos) return cands[Math.floor(Math.random()*cands.length)];
+      let best=null, bd=Infinity;
+      for (const c of cands){ const d=dist(att.u.fx,att.u.fy,c.u.fx,c.u.fy); if(d<bd){bd=d;best=c;} }
+      return best;
+    }
+    function strikeLive(attS, atk, tgt) {
+      const def = tgt.u, defS = tgt.s;
+      if (def.dodge && Math.random() < def.dodge) return;   // dodge still works (synergy), just no label
+      // No signature abilities: a plain attack, reduced by the target's armor.
+      // Each unit type still has its OWN distinct attack (gesture + projectile),
+      // handled by the renderer below — this is just the damage.
+      const dmg = atk.atk * (1 - def.armor);
+      def.hp -= dmg;
+      // visuals
+      atk.atk = 1; atk.hd = Math.atan2(def.fy-atk.fy, def.fx-atk.fx);
+      const ranged = (atk.type==="Archer"||atk.type==="Mage");
+      // Minimal feedback: a brief hurt tint on the target. No sparks, screen
+      // shake, flash, or floating numbers (kept simple until the game is ready
+      // for polish). Each type's distinct ATTACK (melee lunge vs projectile) is
+      // kept so attacks still read differently.
+      const land = () => {
+        def.hurt = 1;
+        if (def.hp <= 0) killUnit(defS, def);
+      };
+      if (ranged) projectiles.push({ x:atk.fx, y:atk.fy, tx:def.fx, ty:def.fy,
+        kind: atk.type==="Archer"?"arrow":"bolt", col: atk.type==="Archer"?"#e8d5a0":"#c58fff", p:0, onHit:land });
+      else { const d=dist(atk.fx,atk.fy,def.fx,def.fy)||1; atk.lx=(def.fx-atk.fx)/d*10; atk.ly=(def.fy-atk.fy)/d*10; land(); }
+    }
+    function killUnit(s, u) {
+      if (u.down) return;
+      u.hp = 0; u.down = true; u.deadT = 0;
+      if (isOut(s) && !s.out) {
+        s.out = true; eliminationOrder.push(s);
+        killFeedAdd(s.pi);
+      }
+    }
+
+    // advance the sim one logical tick (called at a fixed rate from the frame loop)
+    function tickSim() {
+      if (living().length <= 1) return;
+      const actors = [];
+      squads.forEach(s => { if (!s.out) s.field.forEach(u => { if (u.hp>0) actors.push({ s, u }); }); });
+      for (let i=actors.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [actors[i],actors[j]]=[actors[j],actors[i]]; }
+      for (const act of actors) {
+        const u = act.u; if (u.hp<=0) continue;
+        if (living().length<=1) break;
+        const tgt = pickTargetLive(act);
+        if (!tgt) continue;
+        const d = dist(u.fx,u.fy,tgt.u.fx,tgt.u.fy) || 0.001;
+        const ranged = (u.type==="Archer"||u.type==="Mage");
+        const kiteDist = ranged ? u.range*0.6 : 0;
+        // The tick only DECIDES: set each unit's move INTENT (a unit-direction
+        // vector + whether to move) and resolve attacks. Actual position change
+        // happens every frame in moveStep(dt), so motion is smooth and fully
+        // decoupled from the tick rate.
+        if (ranged && d < kiteDist) {
+          // too close → back away from the target (kite), still fire
+          u.mvx = (u.fx-tgt.u.fx)/d; u.mvy = (u.fy-tgt.u.fy)/d; u.mv = 1;
+          u.mvStop = null;   // retreating; no advance cap
+          if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
+        } else if (d <= u.range) {
+          // in range → STOP advancing and hold, attack on cooldown. (Applies to
+          // ranged and melee alike: once a target is in range, don't close further.)
+          u.mv = 0;
+          if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
+        } else {
+          // out of range → close on the target, but only up to the range edge,
+          // so a ranged unit halts the instant the target enters its range.
+          u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
+          u.mvStop = Math.max(0, d - u.range);
+        }
+        if (u.cd>0) u.cd--;
+      }
+    }
+
+    // CONTINUOUS movement: integrate every frame at the unit's own speed in
+    // px/sec, along the intent the last tick set. This is what makes motion
+    // smooth rather than stepping on the 18 Hz tick.
+    function moveStep(dt) {
+      squads.forEach(s => { if (s.out) return; s.field.forEach(u => {
+        if (u.hp<=0 || !u.mv) return;
+        let step = u.speed * TUNING.global.speedPxps * dt;
+        if (u.mvStop != null) step = Math.min(step, u.mvStop + 1);  // don't overshoot into/through the target
+        if (step <= 0) return;
+        // Move freely — NO arena clamp. Any unit that walks off the battlefield
+        // dies (a kiter backed into a corner can retreat off the edge and perish).
+        u.fx += (u.mvx||0)*step;
+        u.fy += (u.mvy||0)*step;
+        if (!inArena(u.fx, u.fy)) killUnit(s, u);
+      }); });
+    }
+
+    // ---- render state. Kept minimal: just the projectiles that make each
+    // unit type's attack read differently (arrow / bolt). No sparks, motes,
+    // shake, flash, or floating text while the game stays simple. `hits` is kept
+    // only for the brief "place it on the field" placement warning. ----
+    let battleOver=false, autoAll=false;
+    const projectiles=[], hits=[];
+    function floatText(u, v, col, big){ hits.push({ x:u.fx, y:u.fy-(big?34:22), v, t:big?1.1:1, col, big:!!big }); }
+    function killFeedAdd(pi){
+      const place = squads.length - eliminationOrder.length + 1;
+      const feed = $("killFeed"); if (!feed || typeof document==="undefined" || !document.createElement) return;
+      const col = SLOT_COLORS[pi%SLOT_COLORS.length].col;
+      const row = document.createElement("div"); row.className="kf";
+      row.innerHTML = `${ordinal(place)}: <b style="color:${col}">${squads[pi].you?'You':squads[pi].name}</b> eliminated`;
+      feed.appendChild(row);
+    }
+
+    // floor outline for the current map shape
+    function floorPath(pad){ pad=pad||0; ctx.beginPath();
+      if (ARENA.shape==="rect") ctx.rect(ARENA.cx-(ARENA.rx-pad),ARENA.cy-(ARENA.ry-pad),(ARENA.rx-pad)*2,(ARENA.ry-pad)*2);
+      else if (ARENA.shape==="circle"){ const r=Math.min(ARENA.rx,ARENA.ry*1.6)-pad; ctx.ellipse(ARENA.cx,ARENA.cy,r,Math.min(r,ARENA.ry-pad),0,0,Math.PI*2); }
+      else ctx.ellipse(ARENA.cx,ARENA.cy,ARENA.rx-pad,ARENA.ry-pad,0,0,Math.PI*2); }
+    function drawBackdropL(){
+      ctx.fillStyle="#0e1526"; ctx.fillRect(0,0,W,H);
+      const fl=ctx.createRadialGradient(ARENA.cx,ARENA.cy,20,ARENA.cx,ARENA.cy,ARENA.rx);
+      fl.addColorStop(0,MAP.floor[0]); fl.addColorStop(0.7,MAP.floor[1]); fl.addColorStop(1,MAP.floor[2]);
+      ctx.save(); floorPath(0); ctx.fillStyle=fl; ctx.fill(); floorPath(0); ctx.clip();
+      ctx.strokeStyle=MAP.grid; ctx.lineWidth=1;
+      for(let gx=-ARENA.rx;gx<=ARENA.rx;gx+=44){ ctx.beginPath(); ctx.moveTo(ARENA.cx+gx,ARENA.cy-ARENA.ry); ctx.lineTo(ARENA.cx+gx,ARENA.cy+ARENA.ry); ctx.stroke(); }
+      for(let gy=-ARENA.ry;gy<=ARENA.ry;gy+=40){ ctx.beginPath(); ctx.moveTo(ARENA.cx-ARENA.rx,ARENA.cy+gy); ctx.lineTo(ARENA.cx+ARENA.rx,ARENA.cy+gy); ctx.stroke(); }
+      ctx.restore();
+      ctx.strokeStyle=MAP.border; ctx.lineWidth=4; floorPath(0); ctx.stroke();
+      ctx.strokeStyle="rgba(255,255,255,.22)"; ctx.lineWidth=1; floorPath(3); ctx.stroke();
+    }
+
+    // ---- deploy bar + draggable bench (YOU) ----
+    let armed = null;                 // the inventory unit you've picked to place
+    let ghost = null;                 // {x,y} cursor ghost while placing
+    let dragging = false;             // true while a bench troop is being dragged
+    function renderBench() {
+      const bench = $("bench"); if (!bench) return;
+      if (you.out || (!you.inv.length)) { bench.innerHTML = you.inv.length ? "" : `<span class="bench-empty">All your troops are deployed.</span>`; return; }
+      const canDeploy = you.deployTimer <= 0 && !battleOver;
+      bench.innerHTML = you.inv.map((u,i) =>
+        `<button type="button" class="troop ${armed===u?'armed':''}" data-i="${i}" ${canDeploy?`draggable="true"`:'disabled'}>
+           <b style="color:${you.pal.col}">${u.type}</b>
+           <span>${u.hp}hp · ${u.atk}atk</span>
+         </button>`).join("");
+      Array.from(bench.querySelectorAll("button.troop")).forEach(btn => {
+        // CLICK: arm this troop (then click the arena to drop it).
+        btn.addEventListener("click", () => {
+          if (you.deployTimer > 0 || battleOver) return;
+          const u = you.inv[+btn.dataset.i]; if (!u) return;
+          armed = (armed === u) ? null : u; renderBench(); updateDeployBar();
+        });
+        // DRAG: pick this troop up and drop it onto the arena.
+        btn.addEventListener("dragstart", (e) => {
+          if (you.deployTimer > 0 || battleOver) { if (e.preventDefault) e.preventDefault(); return; }
+          const u = you.inv[+btn.dataset.i]; if (!u) { if (e.preventDefault) e.preventDefault(); return; }
+          armed = u; dragging = true;
+          if (e.dataTransfer) { try { e.dataTransfer.setData("text/plain", btn.dataset.i); e.dataTransfer.effectAllowed = "move"; } catch (_) {} }
+          updateDeployBar();
+        });
+        btn.addEventListener("dragend", () => { dragging = false; ghost = null; });
+      });
+    }
+    function updateDeployBar() {
+      const bar = $("deployBar"); if (!bar) return;
+      if (battleOver) { bar.innerHTML = ""; return; }
+      if (you.out) { bar.innerHTML = `<span class="db-wait">You are out — watching the rest play out.</span>`; return; }
+      if (!you.inv.length) { bar.innerHTML = `<span class="db-wait">No troops left to deploy. Hold on…</span>`; return; }
+      if (you.deployTimer > 0) {
+        bar.innerHTML = `<span class="db-wait">Next deploy in <b>${you.deployTimer.toFixed(1)}s</b></span>`;
+      } else if (armed) {
+        bar.innerHTML = `<span class="db-go">Drop your <b style="color:${you.pal.col}">${armed.type}</b> anywhere on the arena (drag it, or click the field)</span>`;
+      } else {
+        bar.innerHTML = `<span class="db-go">Deploy ready — drag a troop onto the arena, or click one then click the field</span>`;
+      }
+    }
+
+    // place-by-click (the "drop"): arm a troop in the bench, then click the canvas.
+    function canvasToField(ev){
+      const r = cv.getBoundingClientRect();
+      const sx = cv.width / r.width, sy = cv.height / r.height;
+      return { x:(ev.clientX-r.left)*sx, y:(ev.clientY-r.top)*sy };
+    }
+    function inArena(x,y){
+      if (ARENA.shape==="rect") return Math.abs(x-ARENA.cx)<=ARENA.rx && Math.abs(y-ARENA.cy)<=ARENA.ry;
+      const rx=ARENA.shape==="circle"?Math.min(ARENA.rx,ARENA.ry*1.6):ARENA.rx;
+      const ry=ARENA.shape==="circle"?Math.min(rx,ARENA.ry):ARENA.ry;
+      const nx=(x-ARENA.cx)/rx, ny=(y-ARENA.cy)/ry; return nx*nx+ny*ny<=1;
+    }
+    // drop the armed troop at field point p (shared by click-drop and drag-drop)
+    function tryDrop(p) {
+      if (!armed || you.deployTimer>0 || you.out || battleOver) return false;
+      if (!inArena(p.x, p.y)) { floatText({fx:p.x,fy:p.y}, "on the field!", "#ff6b5a"); return false; }
+      const u = armed; armed = null; ghost = null; dragging = false;
+      deployUnit(you, u, p.x, p.y);
+      you.deployTimer = TUNING.global.deployEvery;
+      renderBench(); updateDeployBar();
+      return true;
+    }
+    if (cv && cv.addEventListener) {
+      // hover: show the placement ghost while a troop is armed or being dragged
+      cv.addEventListener("mousemove", (e)=>{ ghost = (armed || dragging) ? canvasToField(e) : null; });
+      cv.addEventListener("mouseleave", ()=>{ if (!dragging) ghost = null; });
+      // CLICK-to-drop
+      cv.addEventListener("click", (e)=>{ tryDrop(canvasToField(e)); });
+      // DRAG-and-drop: allow the canvas to be a drop target, track the ghost,
+      // and place on release.
+      cv.addEventListener("dragover", (e)=>{ if (e.preventDefault) e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; ghost = canvasToField(e); });
+      cv.addEventListener("dragenter", (e)=>{ if (e.preventDefault) e.preventDefault(); });
+      cv.addEventListener("drop", (e)=>{ if (e.preventDefault) e.preventDefault(); tryDrop(canvasToField(e)); });
+    }
+    const auto = $("btnAuto");
+    if (auto) auto.addEventListener("click", ()=>{ autoAll = true; auto.disabled = true; auto.textContent = "AUTO-DEPLOYING…"; });
+
+    // ---- frame loop: real time; fixed-step sim; render every frame ----
+    let last = performance.now ? performance.now() : Date.now();
+    let simAccum = 0; const SIM_HZ = 18, SIM_DT = 1/SIM_HZ;
+    let endHold = 0;
+    // battle clock (sim seconds elapsed once everyone is on the field): forces a
+    // resolution if two kiters would otherwise orbit forever.
+    let fightClock = 0;
+
+    function finishLive() {
+      // placement: survivors first (by remaining field HP), then eliminated reversed
+      const survivors = living().sort((a,b)=>
+        b.field.reduce((s,u)=>s+Math.max(0,u.hp),0) - a.field.reduce((s,u)=>s+Math.max(0,u.hp),0));
+      const placement = [...survivors, ...eliminationOrder.slice().reverse()].map(s=>s.player);
+      const n = placement.length;
+      placement.forEach((p,i)=>{ const pts=n-1-i; p.points+=pts; p.lastPlace=i+1; p.lastPts=pts; });
+      royale = { events: [], placement };
+      $("deployBar") && ($("deployBar").innerHTML="");
+      $("bench") && ($("bench").innerHTML="");
+      finishRoyaleUI(royale);
+    }
+
+    function frame(now){
+      const dt = Math.min(0.05, (now-last)/1000); last = now;
+
+      if (!battleOver) {
+        // deploy clocks tick down; when a slot opens, YOU get to choose, AIs act.
+        squads.forEach(s => {
+          if (s.out || !s.inv.length) return;
+          s.deployTimer -= dt;
+          if (s.deployTimer <= 0) {
+            if (s.you) {
+              if (autoAll) { aiDeploy(s); s.deployTimer = TUNING.global.deployEvery; }
+              // else: wait for the player's click; a soft chime the moment it opens
+              else if (!s._readyPinged) { s._readyPinged = true; SND.ready(); }
+            } else {
+              aiDeploy(s); s.deployTimer = TUNING.global.deployEvery;
+            }
+          } else { s._readyPinged = false; }
+        });
+        // reset the "ready" ping latch after a deploy consumed the slot
+        squads.forEach(s=>{ if (s.deployTimer>0) s._readyPinged=false; });
+
+        // step the sim at a fixed rate (DECISIONS: targeting, attacks, intent)
+        simAccum += dt;
+        let guard = 0;
+        while (simAccum >= SIM_DT && guard++ < 6) { tickSim(); simAccum -= SIM_DT; }
+        // MOVE continuously every frame (smooth, tick-independent)
+        moveStep(dt);
+
+        // promote death fades + check for a winner
+        squads.forEach(s => s.field.forEach(u => { if (u.down && u.deadT<1) u.deadT=Math.min(1,u.deadT+dt*2.2); }));
+        // a squad with nothing left on the field, nothing in inventory → out
+        squads.forEach(s => { if (!s.out && isOut(s)) killUnit(s, {down:false,hp:0}); });
+
+        const anyUndeployed = squads.some(s => !s.out && s.inv.length);
+        // once everyone is deployed, run the fight clock; a long stalemate is
+        // broken by eliminating the weakest living squad (lowest total field HP).
+        if (!anyUndeployed) {
+          fightClock += dt;
+          if (fightClock >= TUNING.global.fightCap && living().length > 1) {
+            const weakest = living().sort((a,b)=>
+              a.field.reduce((t,u)=>t+Math.max(0,u.hp),0) - b.field.reduce((t,u)=>t+Math.max(0,u.hp),0))[0];
+            weakest.field.forEach(u=>{ if(!u.down) killUnit(weakest, u); });
+            if (!weakest.out) { weakest.out = true; eliminationOrder.push(weakest); }
+            fightClock = TUNING.global.fightCap - 8;   // give the next-weakest a window before the next cull
+          }
+        }
+        const liveN = living().length;
+        if (liveN <= 1 && !anyUndeployed) { battleOver = true; endHold = 0.8; updateDeployBar(); }
+      } else {
+        endHold -= dt;
+        squads.forEach(s => s.field.forEach(u => { if (u.down && u.deadT<1) u.deadT=Math.min(1,u.deadT+dt*2.2); }));
+        if (endHold <= 0) { drawAll(dt); finishLive(); return; }
+      }
+
+      // per-frame unit visuals. fx,fy now move SMOOTHLY and continuously
+      // (moveStep every frame), so the rendered x,y just closely tracks them
+      // with light exponential smoothing (filters any jitter, no rubber-band
+      // lag). Heading eases toward travel direction; gait bob follows distance.
+      squads.forEach(s => s.field.forEach(u => {
+        u.atk = Math.max(0, (u.atk||0)-dt*3.2);
+        u.hurt = Math.max(0, (u.hurt||0)-dt*3.5);
+        const px=u.x, py=u.y;
+        const k = 1 - Math.pow(0.0001, dt);   // fast smoothing: ~tracks fx,fy within a frame or two
+        u.x += (u.fx - u.x) * k;
+        u.y += (u.fy - u.y) * k;
+        const dx=u.x-px, dy=u.y-py, moved=Math.hypot(dx,dy);
+        if (moved > 0.05){ u.walk=(u.walk||0)+moved;
+          const want=Math.atan2(dy,dx); let df=want-(u.hd??want); while(df>Math.PI)df-=Math.PI*2; while(df<-Math.PI)df+=Math.PI*2; u.hd=(u.hd??want)+df*Math.min(1,dt*10); u.moving=true; }
+        else u.moving=false;
+        u.lx*=Math.pow(0.02,dt); u.ly*=Math.pow(0.02,dt);
+      }));
+
+      if (!battleOver && !you.out) { updateDeployBar(); if (you.deployTimer<=0 && you.inv.length) renderBench(); }
+      drawAll(dt);
+      animState.raf = requestAnimationFrame(frame);
+    }
+
+    function drawAll(dt){
+      if (!ctx) return;
+      ctx.save();
+      ctx.clearRect(0,0,W,H);
+      drawBackdropL();
+      const tnow=(last||0)/1000;
+      // range rings under fighters
+      if (showRanges) squads.forEach(s => s.field.forEach(u => { if(u.down)return;
+        const ranged=u.range>60; ctx.save(); ctx.globalAlpha=ranged?0.16:0.10; ctx.strokeStyle=s.pal.col; ctx.lineWidth=ranged?1.5:1;
+        if(ranged&&ctx.setLineDash)ctx.setLineDash([5,5]); ctx.beginPath(); ctx.arc(u.x+u.lx,u.y+u.ly,u.range,0,Math.PI*2); ctx.stroke();
+        if(ranged){ctx.globalAlpha=0.05;ctx.fillStyle=s.pal.col;ctx.fill();} ctx.restore(); }));
+      // No on-field squad labels: units are identified purely by their squad
+      // COLOUR (you = green; rivals blue / red / gold). Survivor counts and
+      // eliminations are read from the kill feed and the per-unit HP bars.
+      // fighters (sorted by y)
+      squads.forEach(s => {
+        const order=s.field.map((u,i)=>i).sort((a,b)=>(s.field[a].y+s.field[a].ly)-(s.field[b].y+s.field[b].ly));
+        for (const i of order){ const u=s.field[i];
+          const gait=(!u.down&&u.moving)?Math.abs(Math.sin((u.walk||0)*0.18))*1.6:0;
+          const breathe=(u.down||u.moving)?0:Math.sin(tnow*2+u.bob)*0.5;
+          const px=u.x+u.lx, py=u.y+u.ly-gait, fade=u.down?(1-u.deadT*0.65):1;
+          const sc=(u.scale||0.6);
+          // thin TEAM-COLOUR ring on the ground under the token, so squads read
+          // clearly by colour at a glance. Drawn first → sits beneath the unit.
+          ctx.save();
+          ctx.globalAlpha=((u.down&&u.deadT>=1)?0.3:fade)*0.9;
+          ctx.strokeStyle=s.pal.col; ctx.lineWidth=2;
+          ctx.beginPath(); ctx.ellipse(u.x+u.lx, u.y+u.ly, 13*(sc/0.64), 7*(sc/0.64), 0, 0, Math.PI*2); ctx.stroke();
+          ctx.globalAlpha*=0.25; ctx.fillStyle=s.pal.col; ctx.fill();   // faint colour wash inside the ring
+          ctx.restore();
+          ctx.globalAlpha=(u.down&&u.deadT>=1)?0.3:fade;
+          drawTopFighter(ctx, px, py, { color:s.pal.col, dark:s.pal.dark, ang:(u.hd??0), atk:u.atk, hurt:u.hurt, dead:u.down, deadT:u.deadT, weapon:u.type, scale:sc+breathe*0.01 });
+          ctx.globalAlpha=1;
+          if (!u.down){ const bw=24*((u.scale||0.6)/0.64), bh=3.5, bx=px-bw/2, by=py-20*((u.scale||0.6)/0.64);
+            ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
+            const frac=clamp(u.hp/u.maxHp,0,1); ctx.fillStyle=frac>0.5?"#7dff9b":frac>0.25?"#ffd479":"#ff6b5a"; ctx.fillRect(bx,by,bw*frac,bh); }
+        }
+      });
+      // placement ghost (where your armed troop would land)
+      if (ghost && armed && inArena(ghost.x,ghost.y)) {
+        ctx.save(); ctx.globalAlpha=0.5;
+        drawTopFighter(ctx, ghost.x, ghost.y, { color:you.pal.col, dark:you.pal.dark, ang:-Math.PI/2, atk:0, hurt:0, dead:false, deadT:0, weapon:armed.type, scale:0.6 });
+        ctx.globalAlpha=0.25; ctx.strokeStyle=you.pal.col; ctx.setLineDash&&ctx.setLineDash([4,4]);
+        ctx.beginPath(); ctx.arc(ghost.x,ghost.y,armed.range||20,0,Math.PI*2); ctx.stroke(); ctx.setLineDash&&ctx.setLineDash([]);
+        ctx.restore();
+      }
+      // projectiles
+      for (let i=projectiles.length-1;i>=0;i--){ const pr=projectiles[i]; pr.p+=dt*2.6;
+        const px=pr.x+(pr.tx-pr.x)*clamp(pr.p,0,1), py=pr.y+(pr.ty-pr.y)*clamp(pr.p,0,1);
+        if (pr.p>=1){ if(pr.onHit)pr.onHit(); projectiles.splice(i,1); continue; }
+        if (pr.kind==="arrow"){ const ang=Math.atan2(pr.ty-pr.y,pr.tx-pr.x); ctx.save(); ctx.translate(px,py); ctx.rotate(ang);
+          ctx.strokeStyle=pr.col; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(7,0); ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(3,-2); ctx.lineTo(3,2); ctx.closePath(); ctx.fill(); ctx.restore(); }
+        else { const gg=ctx.createRadialGradient(px,py,0,px,py,7); gg.addColorStop(0,"#fff"); gg.addColorStop(1,pr.col);
+          ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2); ctx.fill(); } }
+      // floating text (only UI messages like the "on the field!" placement warning)
+      for (let i=hits.length-1;i>=0;i--){ const h=hits[i]; h.t-=dt*(h.big?0.85:1.0); h.y-=dt*(h.big?20:30);
+        if(h.t<=0){hits.splice(i,1);continue;} ctx.globalAlpha=clamp(h.t,0,1);
+        ctx.font=`bold ${h.big?16:22}px sans-serif`; ctx.textAlign="center";
+        ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillText(h.v,h.x+1,h.y+1); ctx.fillStyle=h.col; ctx.fillText(h.v,h.x,h.y); ctx.globalAlpha=1; }
+      // vignette
+      const vg=ctx.createRadialGradient(W/2,H*0.5,H*0.30,W/2,H*0.5,H*0.95); vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.45)");
+      ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+      ctx.restore();
+    }
+
+    // seed the first render + UI
+    renderBench(); updateDeployBar();
+    if (!ctx) {
+      // headless (tests/diagnostics): no rAF canvas. Deploy every troop at once,
+      // then tick to a finish with a hard cap. Fast + bounded.
+      squads.forEach(s => { while (s.inv.length) aiDeploy(s); });
+      let guard = 0;
+      while (living().length > 1 && guard++ < 3000) {
+        tickSim();
+        moveStep(SIM_DT);   // advance continuous movement one tick's worth (matches on-screen pace)
+        squads.forEach(s => { if (!s.out && isOut(s)) { s.out = true; eliminationOrder.push(s); } });
+      }
+      // any squad still not flagged out but with no field units → out now
+      squads.forEach(s => { if (!s.out && isOut(s)) { s.out = true; eliminationOrder.push(s); } });
+      finishLive(); return;
+    }
+    if (animState.raf) cancelAnimationFrame(animState.raf);
+    animState.raf = requestAnimationFrame(frame);
+  }
+
+  // ----- canvas fight animation -----
+  const animState = { raf: 0, skip: false };
+  // whether to draw unit range rings in battle (persisted; default on)
+  let showRanges = true;
+  try { showRanges = localStorage.getItem("bluffMarket.ranges") !== "0"; } catch (e) {}
+
+  // A TOP-DOWN fighter token: a body disc with a shield arc and a weapon that
+  // points along `ang` (radians, world space). atk 0..1 lunges the weapon out;
+  // hurt 0..1 flashes white; dead fades + desaturates. Designed to later be a
+  // 3D model billboarded at the same (x,y) — the shapes map to a mesh cleanly.
+  function drawTopFighter(ctx, x, y, o) {
+    const { color, dark, ang, atk, hurt, dead, deadT, weapon } = o;
+    const s = o.scale || 0.64;
+    ctx.save();
+    ctx.translate(x, y);
+    // ground shadow (stays put as the body lifts slightly on attack)
+    ctx.save(); ctx.globalAlpha *= 0.3; ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse(0, 0, 16*s, 9*s, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.scale(s, s);
+    ctx.rotate(ang || 0);                 // orient the whole token toward its facing
+    if (dead) ctx.globalAlpha *= (1 - (deadT||0)*0.5);
+
+    const body = hurt > 0.4 ? "#ffffff" : color;
+    const a = atk || 0;                 // 0..1 attack progress (decays after a strike)
+    // --- per-type ATTACK gesture: each unit type strikes differently ---
+    ctx.lineCap = "round";
+    if (weapon === "Archer") {
+      // bow: string draws back as `a` rises, then looses (the arrow is a projectile)
+      const draw = a * 5;
+      ctx.strokeStyle = "#9c6b3f"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(10, 0, 8, -1.2, 1.2); ctx.stroke();           // bow
+      ctx.strokeStyle = "#eee"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(10+8*Math.cos(-1.2), 8*Math.sin(-1.2));     // string
+      ctx.lineTo(10 - draw, 0); ctx.lineTo(10+8*Math.cos(1.2), 8*Math.sin(1.2)); ctx.stroke();
+    } else if (weapon === "Mage") {
+      // staff + orb that charges bright on cast (bolt is a projectile)
+      ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(16,0); ctx.stroke();
+      const glow = 4 + a*4;
+      const gg = ctx.createRadialGradient(18, 0, 1, 18, 0, glow+4);
+      gg.addColorStop(0,"#fff"); gg.addColorStop(1, color);
+      ctx.globalAlpha *= (0.6 + a*0.4);
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(18, 0, glow, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = o.dead ? (1-(deadT||0)*0.5) : 1;
+    } else if (weapon === "Rogue") {
+      // dagger STAB: thrusts straight out quickly, snaps back (sharp ease)
+      const thrust = 8 + (a*a) * 22;    // a^2 makes it snappy
+      ctx.strokeStyle = "#d8dde6"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(thrust, 0); ctx.stroke();
+      ctx.fillStyle = "#eef"; ctx.beginPath(); ctx.arc(thrust, 0, 1.6, 0, Math.PI*2); ctx.fill();
+    } else if (weapon === "Beast") {
+      // claw SWIPE: two short slashes that sweep across as `a` plays
+      const sweep = (a - 0.5) * 1.6;    // -0.8..+0.8 rad sweep
+      ctx.strokeStyle = "#f2e2c2"; ctx.lineWidth = 2;
+      for (const off of [-4, 0, 4]) {
+        ctx.save(); ctx.rotate(sweep);
+        ctx.beginPath(); ctx.moveTo(9, off*0.5); ctx.lineTo(9 + 12 + a*8, off); ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // Warrior sword SWING: the blade sweeps through an arc during the strike
+      const swing = (a - 0.5) * 2.0;    // sweep angle, centred on the strike
+      ctx.save(); ctx.rotate(swing);
+      ctx.strokeStyle = "#d8dde6"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(28 + a*8, 0); ctx.stroke();  // blade
+      ctx.strokeStyle = dark; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(6, 4); ctx.stroke();        // crossguard
+      ctx.restore();
+    }
+    // shield arc on the left flank (opposite the weapon)
+    ctx.strokeStyle = lighten(color, 0.3); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 11, Math.PI*0.6, Math.PI*1.4); ctx.stroke();
+    // body disc with a rim
+    const bg = ctx.createRadialGradient(-3, -3, 1, 0, 0, 12);
+    bg.addColorStop(0, body === "#ffffff" ? "#fff" : lighten(body, 0.25));
+    bg.addColorStop(1, dark);
+    ctx.fillStyle = body === "#ffffff" ? "#fff" : bg;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.stroke();
+    // a small nose/helmet nub marks the front (facing) edge
+    ctx.fillStyle = lighten(color, 0.5);
+    ctx.beginPath(); ctx.arc(7, 0, 3, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // lighten a #rrggbb hex toward white by t (0..1) — for metallic highlights.
+  function lighten(hex, t) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    let r = (n>>16)&255, g = (n>>8)&255, b = n&255;
+    r = Math.round(r + (255-r)*t); g = Math.round(g + (255-g)*t); b = Math.round(b + (255-b)*t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // A filled, armored warrior drawn in a side-on combat stance. `facing` is
+  // +1 (facing right) or -1 (facing left). `atk` 0..1 drives the attack pose
+  // (wind-up through follow-through). `hurt` 0..1 is a recoil/flash amount.
+  function drawWarrior(ctx, x, groundY, opts) {
+    const { color, dark, facing, atk, hurt, dead, weapon, scale } = opts;
+    const s = scale || 1;
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(facing * s, s);
+    if (dead) { ctx.translate(0, 6); ctx.rotate(-1.15); ctx.globalAlpha = 0.5; }
+
+    const lunge = atk * 18;                 // body drives forward on attack
+    const recoil = hurt * -12;              // knocked back when hurt
+    ctx.translate(lunge + recoil, 0);
+    const skin = "#caa27a", steel = hurt > 0.4 ? "#ffffff" : color, steelDark = dark;
+
+    // --- shadow ---
+    ctx.save(); ctx.globalAlpha *= 0.35; ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse(0, 2, 26, 6, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+
+    // --- back leg ---
+    ctx.lineCap = "round"; ctx.lineWidth = 9;
+    ctx.strokeStyle = steelDark;
+    ctx.beginPath(); ctx.moveTo(-4, -30); ctx.lineTo(-16, 0); ctx.stroke();
+    // --- front leg (steps forward on lunge) ---
+    ctx.strokeStyle = steel;
+    ctx.beginPath(); ctx.moveTo(2, -30); ctx.lineTo(14 + atk*8, 0); ctx.stroke();
+
+    // --- torso (armored, slight forward lean on attack) ---
+    ctx.save();
+    ctx.rotate(atk * 0.12);
+    const g = ctx.createLinearGradient(-13, -58, 13, -24);
+    g.addColorStop(0, steel === "#ffffff" ? "#fff" : lighten(steel, 0.25));
+    g.addColorStop(0.5, steel); g.addColorStop(1, steelDark);
+    const torso = () => { ctx.beginPath();
+      ctx.moveTo(-11, -30); ctx.lineTo(-13, -56); ctx.quadraticCurveTo(0, -62, 13, -56);
+      ctx.lineTo(11, -30); ctx.quadraticCurveTo(0, -24, -11, -30); ctx.closePath(); };
+    ctx.fillStyle = steel === "#ffffff" ? "#fff" : g; torso(); ctx.fill();
+    // dark outline for definition
+    ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = 1.5; torso(); ctx.stroke();
+    // metallic sheen: a bright highlight clipped to the breastplate shape
+    ctx.save(); torso(); ctx.clip();
+    const sheen = ctx.createLinearGradient(-10,-56,-2,-30);
+    sheen.addColorStop(0,"rgba(255,255,255,.5)"); sheen.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle = sheen; ctx.fillRect(-13,-62,8,40); ctx.restore();
+    // belt
+    ctx.fillStyle = steelDark; ctx.fillRect(-11, -34, 22, 5);
+
+    // --- head + helmet ---
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(2, -68, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = steel === "#ffffff" ? "#fff" : color;   // helm
+    ctx.beginPath();
+    ctx.arc(2, -70, 10, Math.PI*1.05, Math.PI*2.05); ctx.fill();
+    ctx.fillRect(-6, -72, 16, 5);
+    // helm plume
+    ctx.fillStyle = steelDark;
+    ctx.beginPath(); ctx.moveTo(2,-80); ctx.quadraticCurveTo(10,-90,4,-78); ctx.fill();
+    ctx.restore();
+
+    // --- shield on back/front arm (rim + emblem) ---
+    ctx.save();
+    ctx.rotate(-hurt * 0.2);
+    const sg = ctx.createRadialGradient(-10,-47,1,-8,-44,14);
+    sg.addColorStop(0, lighten(color,0.3)); sg.addColorStop(1, steelDark);
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(-8, -44, 9, 13, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = lighten(color,0.4); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(-8, -44, 9, 13, 0, 0, Math.PI*2); ctx.stroke();
+    // emblem: a small boss + cross
+    ctx.fillStyle = lighten(color,0.5);
+    ctx.beginPath(); ctx.arc(-8,-44,2.4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-8,-52); ctx.lineTo(-8,-36); ctx.moveTo(-14,-44); ctx.lineTo(-2,-44); ctx.stroke();
+    ctx.restore();
+
+    // --- weapon arm + weapon (swings through on attack) ---
+    ctx.save();
+    ctx.translate(6, -48);
+    const swing = -0.9 + atk * 2.3;         // wind-up (back) to follow-through (down/forward)
+    ctx.rotate(swing);
+    ctx.strokeStyle = steel; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(14,0); ctx.stroke();   // forearm
+    drawWeapon(ctx, weapon, color, steelDark);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawWeapon(ctx, weapon, color, dark) {
+    ctx.save();
+    ctx.translate(14, 0);
+    if (weapon === "sword" || weapon === "Warrior" || weapon === "Beast") {
+      // blade
+      ctx.fillStyle = "#d8dde6";
+      ctx.beginPath(); ctx.moveTo(0,-3); ctx.lineTo(30,-2); ctx.lineTo(34,0); ctx.lineTo(30,2); ctx.lineTo(0,3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = dark; ctx.fillRect(-2,-6,4,12);           // crossguard
+    } else if (weapon === "Archer") {
+      // bow
+      ctx.strokeStyle = "#9c6b3f"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(6, 0, 16, -1.2, 1.2); ctx.stroke();
+      ctx.strokeStyle = "#eee"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(6 + 16*Math.cos(-1.2), 16*Math.sin(-1.2)); ctx.lineTo(6 + 16*Math.cos(1.2), 16*Math.sin(1.2)); ctx.stroke();
+    } else if (weapon === "Mage") {
+      // staff with glowing orb
+      ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(26,-2); ctx.stroke();
+      const gg = ctx.createRadialGradient(28,-3,1,28,-3,8);
+      gg.addColorStop(0,"#bfe0ff"); gg.addColorStop(1, color);
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(28,-3,6,0,Math.PI*2); ctx.fill();
+    } else { // Rogue -> dagger
+      ctx.fillStyle = "#d8dde6";
+      ctx.beginPath(); ctx.moveTo(0,-2); ctx.lineTo(16,-1); ctx.lineTo(19,0); ctx.lineTo(16,1); ctx.lineTo(0,2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = dark; ctx.fillRect(-2,-4,3,8);
+    }
+    ctx.restore();
+  }
+
+  // palette per player slot: index 0 (you) is green; rivals get distinct hues.
+  const SLOT_COLORS = [
+    { col:"#58d989", dark:"#2f8f54" },  // you
+    { col:"#6f8fe0", dark:"#3f5aa8" },  // rival 1 (blue)
+    { col:"#e07a5f", dark:"#a8452f" },  // rival 2 (red)
+    { col:"#d7b24a", dark:"#8a6f1e" },  // rival 3 (gold)
+    { col:"#b06fd1", dark:"#6f3f8a" },  // spare (purple)
+  ];
+
+  function animateRoyale(roy) {
+    animState.skip = false;
+    const cv = $("battleCanvas");
+    const ctx = cv && cv.getContext ? cv.getContext("2d") : null;
+    if (!ctx) { finishRoyaleUI(roy); return; }
+    const W = cv.width, H = cv.height;
+    let shake = 0, flash = 0;
+    const sparks = [], projectiles = [], motes = [], hits = [];
+
+    const ev = roy.events;
+    const start = ev[0];                 // { squads: [{pi,name,you,units[]}] }
+    const nSquads = start.squads.length;
+
+    // ---- TOP-DOWN ARENA ----
+    // Squads are positioned AROUND the arena (evenly on a ring) and face the
+    // centre, seen from above. Positions are kept as logical field coords so a
+    // future 3D renderer can reuse the whole layout + sim and only swap the
+    // projection: fieldToScreen() is the ONE seam to change for 3D (replace the
+    // identity mapping with a perspective/iso projection).
+    const MAP = start.map || { shape:"ellipse", rscale:1, floor:["#6a5a3e","#54472f","#3a3022"], border:"#8a6f3a", grid:"rgba(0,0,0,.14)" };
+    const rs = MAP.rscale || 1;
+    const ARENA = { cx: W/2, cy: H/2 + 8, rx: W*0.40*rs, ry: H*0.38*rs, shape: MAP.shape };  // floor region
+    function fieldToScreen(fx, fy) { return { x: fx, y: fy }; }       // 3D SEAM: identity today
+
+    // Units now carry AUTHORITATIVE positions from the sim (start.fx/fy) and the
+    // sim emits `move` events; the animation just eases each unit toward its
+    // latest sim position (tx,ty). A brief lunge offset plays on attack.
+    const forms = [];
+    const names = [], youFlags = [];
+    start.squads.forEach((sq) => {
+      const pal = SLOT_COLORS[sq.pi % SLOT_COLORS.length];
+      names[sq.pi] = sq.you ? "YOU" : sq.name;
+      youFlags[sq.pi] = sq.you;
+      const n = sq.units.length;
+      const scale = n >= 6 ? 0.52 : n >= 4 ? 0.58 : 0.66;
+      forms[sq.pi] = sq.units.map((u) => {
+        const p = fieldToScreen(u.fx, u.fy);
+        return {
+          type: u.type, weapon: u.type, range: u.range || 34,
+          hp: u.hp, maxHp: u.maxHp, down: u.hp <= 0,
+          tx: p.x, ty: p.y,          // sim target position (updated by `move`)
+          x: p.x, y: p.y,            // eased live position
+          lx: 0, ly: 0,              // transient attack-lunge offset
+          scale, col: pal.col, dark: pal.dark,
+          ang: 0, atk: 0, hurt: 0, deadT: 0, bob: Math.random()*Math.PI*2,
+        };
+      });
+    });
+    // squad label anchor = mean of its units' live positions (recomputed each draw)
+    const midX = [], labelY = [];
+    function updateLabels() {
+      forms.forEach((f, pi) => {
+        if (!f || !f.length) return;
+        let sx=0, sy=0, nn=0;
+        f.forEach(u => { if (!u.down) { sx+=u.x; sy+=u.y; nn++; } });
+        if (nn) { midX[pi]=sx/nn; labelY[pi]=sy/nn; }
+        else { midX[pi]=midX[pi]??W/2; labelY[pi]=labelY[pi]??H/2; }
+      });
+    }
+    updateLabels();
+
+    const vs = $("vsLine");
+    if (vs) vs.innerHTML = start.squads.map(sq =>
+      `<span style="color:${SLOT_COLORS[sq.pi%SLOT_COLORS.length].col}">${sq.you?'YOU':sq.name}</span>`
+    ).join(' &nbsp;·&nbsp; ')
+      + (MAP.name ? ` <span style="opacity:.55;font-size:12px">— ${MAP.name}</span>` : "");
+
+    let idx = 1;                 // next event to apply (0 is "start")
+    let eventTimer = 0;
+    const STEP = 0.34;           // seconds between events
+    let last = performance.now ? performance.now() : Date.now();
+    let elimSeen = 0;            // how many squads have been eliminated so far
+
+    // append a line to the kill feed as squads fall (Nth place filled in)
+    function killFeedAdd(pi) {
+      elimSeen++;
+      const place = nSquads - elimSeen + 1;   // Nth elimination = this placement
+      const feed = $("killFeed"); if (!feed || typeof document === "undefined" || !document.createElement) return;
+      const col = SLOT_COLORS[pi % SLOT_COLORS.length].col;
+      const row = document.createElement("div");
+      row.className = "kf";
+      row.innerHTML = `${ordinal(place)}: <b style="color:${col}">${names[pi]}</b> eliminated`;
+      feed.appendChild(row);
+    }
+
+    const allUnits = () => forms.flat();
+    function unitAt(pi, ui){ return forms[pi] && forms[pi][ui]; }
+    function aliveN(form){ return form.reduce((n,u)=>n+(u.down?0:1),0); }
+
+    // light per-squad label (name + survivors). Per-unit HP bars over each
+    // fighter are now the primary health readout, so no aggregate bar here.
+    function squadLabel(pi) {
+      const form = forms[pi]; if (!form || !form.length) return;
+      const alive = aliveN(form);
+      // label follows the squad's live cluster centre, nudged off arena centre
+      const cx = midX[pi] ?? W/2, cy = labelY[pi] ?? H/2;
+      const lx = clamp(cx, 44, W-44);
+      const ly = clamp(cy + (cy < ARENA.cy ? -30 : 26), 14, H-6);
+      ctx.textAlign = "center";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillText(names[pi], lx+1, ly+1);
+      ctx.fillStyle = SLOT_COLORS[pi % SLOT_COLORS.length].col; ctx.fillText(names[pi], lx, ly);
+      ctx.font = "11px sans-serif";
+      ctx.fillStyle = alive ? "rgba(245,245,245,.85)" : "#ff6b5a";
+      ctx.fillText(alive ? `${alive}/${form.length} left` : "eliminated", lx, ly + 13);
+    }
+
+    function applyEnd() {
+      // settle to final sim state: only the winner keeps units standing
+      const winPi = roy.placement[0].id;
+      forms.forEach((f, pi) => { if (f && pi !== winPi) f.forEach(u => { u.down = true; u.hp = 0; }); });
+    }
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (animState.skip) { applyEnd(); drawAll(1); finishRoyaleUI(roy); return; }
+      eventTimer -= dt;
+      allUnits().forEach(u => {
+        u.atk = Math.max(0, u.atk - dt*3.2);
+        u.hurt = Math.max(0, u.hurt - dt*3.5);
+        if (u.down && u.deadT < 1) u.deadT = Math.min(1, u.deadT + dt*2.2);
+        // --- walk toward the goal at CONSTANT SPEED (reads like a person with a
+        // destination), not an ease that stutters on each 10px goal update. The
+        // figure also turns smoothly to face its direction of travel.
+        const dx = u.tx - u.x, dy = u.ty - u.y;
+        const dd = Math.hypot(dx, dy);
+        if (dd > 0.5) {
+          const WALK = 150;                       // px/sec — steady stride
+          const stepLen = Math.min(dd, WALK * dt);
+          u.x += dx / dd * stepLen;
+          u.y += dy / dd * stepLen;
+          u.walk = (u.walk || 0) + stepLen;        // gait phase for a subtle bob
+          // ease heading toward travel direction (no snapping)
+          const want = Math.atan2(dy, dx);
+          let diff = want - (u.hd ?? want);
+          while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+          u.hd = (u.hd ?? want) + diff * Math.min(1, dt*10);
+          u.moving = true;
+        } else {
+          u.moving = false;
+        }
+        // decay the transient attack-lunge offset back to zero
+        u.lx *= Math.pow(0.02, dt);
+        u.ly *= Math.pow(0.02, dt);
+      });
+      updateLabels();
+      shake = Math.max(0, shake - dt*40);
+      flash = Math.max(0, flash - dt*3);
+
+      if (eventTimer <= 0 && idx < ev.length) {
+        const e = ev[idx++];
+        eventTimer = STEP;
+        if (e.kind === "hit") {
+          const attacker = unitAt(e.pi, e.ui), defender = unitAt(e.tpi, e.tui);
+          if (defender) {
+            const ranged = attacker && (attacker.type === "Archer" || attacker.type === "Mage");
+            const dmgRound = Math.round(e.dmg);
+            if (attacker) {
+              attacker.atk = 1;
+              // set the walk goal to the attacker's TRUE sim position (where it's
+              // actually in range), so the attack reads as "walked up, now strikes".
+              if (typeof e.afx === "number") {
+                attacker.tx = e.afx; attacker.ty = e.afy;
+                // if the figure is still lagging well behind, close most of the gap
+                // instantly so it doesn't fire from mid-stride far from the target.
+                const lag = dist(attacker.x, attacker.y, e.afx, e.afy);
+                if (lag > 10) { attacker.x += (e.afx - attacker.x) * 0.7; attacker.y += (e.afy - attacker.y) * 0.7; }
+              }
+              // turn to face the target (smooth heading, not a snap); melee lunges
+              attacker.hd = Math.atan2(defender.y - attacker.y, defender.x - attacker.x);
+              if (!ranged) {
+                const d = dist(attacker.x, attacker.y, defender.x, defender.y) || 1;
+                attacker.lx = (defender.x - attacker.x) / d * 10;
+                attacker.ly = (defender.y - attacker.y) / d * 10;
+              }
+            }
+            const landImpact = () => {
+              defender.hurt = 1; defender.hp = e.defHp;
+              // impact FX varies by attacker type: Beast heavy, Rogue quick/light,
+              // Mage magical burst, Archer a small puff, Warrior sturdy sparks.
+              const at = attacker ? attacker.type : "Warrior";
+              const fx = {
+                Beast:   { count: 14, col:"#ffd479", col2:"#c98", spd: 190, shk: 11 },
+                Rogue:   { count: 6,  col:"#eef",    col2:"#fff", spd: 130, shk: 4 },
+                Mage:    { count: 12, col:"#c58fff", col2:"#dff", spd: 170, shk: 7 },
+                Archer:  { count: 7,  col:"#e8d5a0", col2:"#fff", spd: 150, shk: 5 },
+                Warrior: { count: 10, col:"#ffd479", col2:"#fff", spd: 150, shk: 7 },
+              }[at] || { count:10, col:"#ffd479", col2:"#fff", spd:150, shk:7 };
+              spawnSparks(defender.x, defender.y, fx);
+              shake = e.volley ? 4 : Math.max(fx.shk, e.dmg > 14 ? 10 : 0);
+              if (e.dmg > 14) { flash = 0.45; SND.bigHit(); } else if (!e.volley) SND.hit();
+              hits.push({ x: defender.x, y: defender.y - 22, v: "-"+dmgRound, t: 1, col: e.volley ? "#bfe0ff" : "#ffd479" });
+            };
+            if (ranged && attacker) {
+              projectiles.push({
+                x: attacker.x + Math.cos(attacker.ang)*12, y: attacker.y + Math.sin(attacker.ang)*12,
+                tx: defender.x, ty: defender.y,
+                kind: attacker.type === "Archer" ? "arrow" : "bolt",
+                col: attacker.type === "Archer" ? "#e8d5a0" : "#c58fff",
+                p: 0, onHit: landImpact
+              });
+            } else landImpact();
+          }
+        } else if (e.kind === "dodge") {
+          const attacker = unitAt(e.pi, e.ui), defender = unitAt(e.tpi, e.tui);
+          if (attacker) attacker.atk = 1;
+          if (defender) hits.push({ x: defender.x, y: defender.y - 22, v: "DODGE", t: 1, col:"#7dff9b" });
+        } else if (e.kind === "ability") {
+          const u = unitAt(e.pi, e.ui);
+          if (u) {
+            const col = e.name === "BULWARK" ? "#8fd0ff" : e.name === "FRENZY" ? "#ff6b5a"
+                      : e.name === "BURST" ? "#c58fff" : e.name === "BACKSTAB" ? "#ffb347" : "#fff";
+            hits.push({ x: u.x, y: u.y - 34, v: e.name, t: 1.1, col, big: true });
+            if (!u.down) u.atk = Math.max(u.atk, 0.6);
+          }
+          eventTimer = 0.18;
+        } else if (e.kind === "move") {
+          // just update the GOAL; the per-frame walker glides there smoothly and
+          // turns to face travel on its own. No abrupt facing, minimal gating so
+          // the goal stays current while the figure keeps walking.
+          const u = unitAt(e.pi, e.ui);
+          if (u) { u.tx = e.fx; u.ty = e.fy; }
+          eventTimer = 0.02;
+        } else if (e.kind === "round") {
+          eventTimer = 0.05;
+        } else if (e.kind === "death") {
+          const u = unitAt(e.pi, e.ui);
+          if (u) { u.down = true; u.hp = 0; shake = 8; }
+        } else if (e.kind === "eliminated") {
+          const f = forms[e.pi]; if (f) f.forEach(u => { u.down = true; u.hp = 0; });
+          shake = 12; SND.elim(); killFeedAdd(e.pi);
+          if (midX[e.pi] != null) hits.push({ x: midX[e.pi], y: labelY[e.pi] - 10, v: names[e.pi] + " OUT", t: 1.4, col:"#ff6b5a", big: true });
+        } else if (e.kind === "done") {
+          /* final ordering already reflected */
+        }
+      } else if (idx >= ev.length && eventTimer <= -0.6) {
+        drawAll(1); finishRoyaleUI(roy); return;
+      }
+      drawAll(dt);
+      animState.raf = requestAnimationFrame(frame);
+    }
+
+    function spawnSparks(x, y, opts) {
+      const o = opts || {};
+      const count = o.count || 10, c1 = o.col || "#ffd479", c2 = o.col2 || "#fff", spd = o.spd || 150;
+      for (let i = 0; i < count; i++) {
+        const a = rand(0, Math.PI*2), sp = rand(40, spd);
+        sparks.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 30, t: 1, col: Math.random()<.5?c1:c2 });
+      }
+    }
+
+    // top-down arena floor: an elliptical field with a border ring, centre
+    // mark and faint grid. (3D SEAM: a future renderer would draw a projected
+    // ground plane here instead; the fighters/sim above stay unchanged.)
+    function drawBackdrop() {
+      // trace the floor outline for the current map shape (inset `pad` px)
+      function floorPath(pad) {
+        pad = pad || 0;
+        ctx.beginPath();
+        if (ARENA.shape === "rect") {
+          ctx.rect(ARENA.cx - (ARENA.rx-pad), ARENA.cy - (ARENA.ry-pad), (ARENA.rx-pad)*2, (ARENA.ry-pad)*2);
+        } else if (ARENA.shape === "circle") {
+          const r = Math.min(ARENA.rx, ARENA.ry*1.6) - pad;   // a rounder pit
+          ctx.ellipse(ARENA.cx, ARENA.cy, r, Math.min(r, ARENA.ry-pad), 0, 0, Math.PI*2);
+        } else {
+          ctx.ellipse(ARENA.cx, ARENA.cy, ARENA.rx-pad, ARENA.ry-pad, 0, 0, Math.PI*2);
+        }
+      }
+      // backing fill
+      ctx.fillStyle = "#0e1526"; ctx.fillRect(0,0,W,H);
+      // arena floor (radial so the centre reads as lit), coloured by the map
+      const fl = ctx.createRadialGradient(ARENA.cx, ARENA.cy, 20, ARENA.cx, ARENA.cy, ARENA.rx);
+      fl.addColorStop(0, MAP.floor[0]); fl.addColorStop(0.7, MAP.floor[1]); fl.addColorStop(1, MAP.floor[2]);
+      ctx.save();
+      floorPath(0); ctx.fillStyle = fl; ctx.fill();
+      floorPath(0); ctx.clip();
+      // faint grid lines for a sense of ground
+      ctx.strokeStyle = MAP.grid; ctx.lineWidth = 1;
+      for (let gx = -ARENA.rx; gx <= ARENA.rx; gx += 44) {
+        ctx.beginPath(); ctx.moveTo(ARENA.cx+gx, ARENA.cy-ARENA.ry); ctx.lineTo(ARENA.cx+gx, ARENA.cy+ARENA.ry); ctx.stroke();
+      }
+      for (let gy = -ARENA.ry; gy <= ARENA.ry; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(ARENA.cx-ARENA.rx, ARENA.cy+gy); ctx.lineTo(ARENA.cx+ARENA.rx, ARENA.cy+gy); ctx.stroke();
+      }
+      // centre mark
+      ctx.strokeStyle = "rgba(255,230,190,.18)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(ARENA.cx, ARENA.cy, 30, 26, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+      // border, coloured by the map (double line for a crafted edge)
+      ctx.strokeStyle = MAP.border; ctx.lineWidth = 4; floorPath(0); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 1; floorPath(3); ctx.stroke();
+    }
+
+    function drawVignette() {
+      const vg = ctx.createRadialGradient(W/2, H*0.5, H*0.30, W/2, H*0.5, H*0.95);
+      vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.45)");
+      ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+    }
+
+    function drawFormation(form, t) {
+      // draw units sorted by screen-y so lower (nearer) ones overlap on top
+      const order = form.map((u,i)=>i).sort((a,b)=> (form[a].y+form[a].ly) - (form[b].y+form[b].ly));
+      for (const i of order) {
+        const u = form[i];
+        // subtle up/down gait bob while walking; gentle idle breathe otherwise
+        const gait = (!u.down && u.moving) ? Math.abs(Math.sin((u.walk||0)*0.18)) * 1.6 : 0;
+        const breathe = (u.down || u.moving) ? 0 : Math.sin(t*2 + u.bob) * 0.5;
+        const px = u.x + u.lx, py = u.y + u.ly - gait;   // live pos + lunge, minus gait lift
+        const fade = u.down ? (1 - u.deadT * 0.65) : 1;
+        ctx.globalAlpha = (u.down && u.deadT >= 1) ? 0.3 : fade;
+        drawTopFighter(ctx, px, py, {
+          color: u.col, dark: u.dark, ang: (u.hd ?? u.ang ?? 0), atk: u.atk, hurt: u.hurt,
+          dead: u.down, deadT: u.deadT, weapon: u.weapon, scale: u.scale + breathe*0.01
+        });
+        ctx.globalAlpha = 1;
+        // PRIMARY per-unit HP ring/bar, just above the token
+        if (!u.down) {
+          const bw = 24 * (u.scale/0.64), bh = 3.5;
+          const bx = px - bw/2, by = py - 20 * (u.scale/0.64);
+          ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(bx-1, by-1, bw+2, bh+2);
+          const frac = clamp(u.hp / u.maxHp, 0, 1);
+          ctx.fillStyle = frac > 0.5 ? "#7dff9b" : frac > 0.25 ? "#ffd479" : "#ff6b5a";
+          ctx.fillRect(bx, by, bw*frac, bh);
+        }
+      }
+    }
+
+    // seed a few drifting dust motes across the arena floor
+    for (let i = 0; i < 18; i++) motes.push({ x: Math.random()*W, y: Math.random()*H, vx: rand(-6,6), vy: rand(-5,5), r: rand(0.6,1.8), a: rand(0.05,0.16) });
+
+    function drawAll(dt) {
+      ctx.save();
+      const sx = (Math.random()-0.5)*shake, sy = (Math.random()-0.5)*shake;
+      ctx.clearRect(0, 0, W, H);
+      ctx.translate(sx, sy);
+      drawBackdrop();
+      // ambient drifting motes (behind fighters)
+      for (const m of motes) {
+        m.x += m.vx*dt; m.y += m.vy*dt;
+        if (m.x < 0) m.x += W; if (m.x > W) m.x -= W;
+        if (m.y < 0) m.y += H; if (m.y > H) m.y -= H;
+        ctx.globalAlpha = m.a; ctx.fillStyle = "#cdd8ee";
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      const tnow = (last||0)/1000;
+      // range rings UNDER the fighters: faint squad-coloured circles showing each
+      // living unit's reach. Ranged units (big radius) get a dashed ring so they
+      // visibly command territory; melee rings are small and very subtle.
+      if (showRanges) {
+        forms.forEach((f, pi) => { if (!f) return;
+          const col = SLOT_COLORS[pi % SLOT_COLORS.length].col;
+          f.forEach(u => {
+            if (u.down) return;
+            const ranged = u.range > 60;
+            ctx.save();
+            ctx.globalAlpha = ranged ? 0.16 : 0.10;
+            ctx.strokeStyle = col; ctx.lineWidth = ranged ? 1.5 : 1;
+            if (ranged && ctx.setLineDash) ctx.setLineDash([5, 5]);
+            ctx.beginPath(); ctx.arc(u.x + u.lx, u.y + u.ly, u.range, 0, Math.PI*2); ctx.stroke();
+            if (ranged) { ctx.globalAlpha = 0.05; ctx.fillStyle = col; ctx.fill(); }
+            ctx.restore();
+          });
+        });
+      }
+      // squad name + survivors label (per-unit HP bars are the primary readout now)
+      forms.forEach((f, pi) => { if (f) squadLabel(pi); });
+      forms.forEach(f => { if (f) drawFormation(f, tnow); });
+      // projectiles (arrows / magic bolts) travelling to their target
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        pr.p += dt * 2.6;                      // ~0.38s flight
+        const px = pr.x + (pr.tx - pr.x) * clamp(pr.p,0,1);
+        const py = pr.y + (pr.ty - pr.y) * clamp(pr.p,0,1);   // top-down: travels flat, no vertical arc
+        if (pr.p >= 1) { if (pr.onHit) pr.onHit(); projectiles.splice(i,1); continue; }
+        if (pr.kind === "arrow") {
+          const ang = Math.atan2(pr.ty - pr.y, pr.tx - pr.x);
+          ctx.save(); ctx.translate(px,py); ctx.rotate(ang);
+          ctx.strokeStyle = pr.col; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(7,0); ctx.stroke();
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(3,-2); ctx.lineTo(3,2); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        } else { // magic bolt: glowing orb with a trail
+          const gg = ctx.createRadialGradient(px,py,0,px,py,7);
+          gg.addColorStop(0,"#fff"); gg.addColorStop(1,pr.col);
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2); ctx.fill();
+        }
+      }
+      // sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.t -= dt*2; s.x += s.vx*dt; s.y += s.vy*dt; s.vy += 260*dt;
+        if (s.t <= 0) { sparks.splice(i,1); continue; }
+        ctx.globalAlpha = clamp(s.t,0,1); ctx.fillStyle = s.col;
+        ctx.fillRect(s.x, s.y, 3, 3); ctx.globalAlpha = 1;
+      }
+      // brief white impact flash on heavy hits
+      if (flash > 0) { ctx.globalAlpha = flash * 0.4; ctx.fillStyle = "#fff"; ctx.fillRect(-20,-20,W+40,H+40); ctx.globalAlpha = 1; }
+      // floating damage + ability labels
+      for (let i = hits.length - 1; i >= 0; i--) {
+        const h = hits[i]; h.t -= dt * (h.big ? 0.85 : 1.0); h.y -= dt * (h.big ? 20 : 30);
+        if (h.t <= 0) { hits.splice(i, 1); continue; }
+        ctx.globalAlpha = clamp(h.t, 0, 1);
+        ctx.font = `bold ${h.big ? 16 : 22}px sans-serif`; ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillText(h.v, h.x+1, h.y+1);
+        ctx.fillStyle = h.col; ctx.fillText(h.v, h.x, h.y); ctx.globalAlpha = 1;
+      }
+      drawVignette();   // soft dark edges for depth, over everything
+      ctx.restore();
+    }
+
+    if (animState.raf) cancelAnimationFrame(animState.raf);
+    animState.raf = requestAnimationFrame(frame);
+  }
+
+  function finishRoyaleUI(roy) {
+    if (animState.raf) cancelAnimationFrame(animState.raf);
+    const place = roy.placement;      // 1st..Nth players
+    const champ = place[0];
+    const sub = $("battleSub");
+    // placement line: who placed where this round, with points awarded
+    const n = place.length;
+    const line = place.map((p, i) => {
+      const pts = n - 1 - i;
+      const nm = p.you ? "You" : p.name;
+      return `${ordinal(i+1)} ${nm} (+${pts})`;
+    }).join(" · ");
+    if (sub) sub.innerHTML = `<b style="color:${champ.you?'#7dff9b':'#ffd479'}">${champ.you ? "You win the royale!" : champ.name + " wins the royale"}</b><br><span style="font-size:12px;opacity:.85">${line}</span>`;
+    const last = round >= MAX_ROUNDS;
+    const foot = $("phaseBody");
+    const btns = document.createElement("div");
+    btns.className = "footer-btns";
+    btns.innerHTML = `${renderStandings()}<button id="btnAfter" type="button">${last ? "SEE FINAL RESULT" : "NEXT ROUND — fresh auction"}</button>`;
+    foot.appendChild(btns);
+    $("btnAfter").addEventListener("click", () => {
+      if (last) { endGame(); return; }
+      round++;
+      // income between rounds: a little base + a bonus for placing well
+      players.forEach(p => { p.gold += 40 + (p.lastPts || 0) * 8; p.apparentGold = p.gold; });
+      startRound();
+    });
+  }
+
+  function renderStandings() {
+    const sorted = [...players].sort((a, b) => b.points - a.points);
+    const rows = sorted.map((p, i) => `
+      <div class="srow ${i === 0 ? "first" : ""}">
+        <span>${i + 1}. ${p.you ? "YOU" : p.name} <span style="opacity:.6;font-size:12px">(${p.gold}g, ${p.squad.length}u)</span></span>
+        <span class="pts">${p.points} pts</span>
+      </div>`).join("");
+    return `<div class="standings">${rows}</div>`;
+  }
+
+  function ordinal(n){ const s=["th","st","nd","rd"], v=n%100; return n + (s[(v-20)%10]||s[v]||s[0]); }
+
+  function endGame() {
+    $("scrGame").classList.add("hidden");
+    $("scrEnd").classList.remove("hidden");
+    const sorted = [...players].sort((a, b) => b.points - a.points || b.gold - a.gold);
+    const champ = sorted[0];
+    const you = players[0];
+    const youPlace = sorted.findIndex(p => p.you) + 1;
+    // record into the persistent lifetime stats, before building the screen —
+    // but a QUICK-BATTLE test run must NOT pollute the real record.
+    const flags = testMode ? { newBestStreak:false, newBestPlace:false } : recordResult(youPlace, players.length);
+    if (champ.you) SND.win(); else SND.lose();
+    $("endTitle").textContent = champ.you ? "YOU WIN!" : `${champ.name.toUpperCase()} WINS`;
+    $("endSub").innerHTML = champ.you
+      ? `You read the table and built the strongest squad. Finished <b>1st</b> with ${champ.points} points.`
+      : `You finished <b>${ordinal(youPlace)}</b> of ${players.length}. ${champ.name} built better this time.`;
+
+    // a celebratory note for new records / streaks
+    let note = "";
+    if (flags.newBestStreak) note = `🔥 New best win streak: ${stats.bestStreak} in a row!`;
+    else if (champ.you && stats.streak >= 2) note = `🔥 ${stats.streak}-win streak!`;
+    else if (flags.newBestPlace && !champ.you) note = `New best finish: ${ordinal(stats.bestPlace)}.`;
+    $("endSub").innerHTML += note ? `<div class="record-note">${note}</div>` : "";
+
+    // run recap: your final squad + active synergies + gold left
+    const syn = squadSynergies(you.squad);
+    const comp = {};
+    you.squad.forEach(u => comp[u.type] = (comp[u.type]||0)+1);
+    const compStr = Object.keys(comp).length
+      ? Object.keys(comp).map(t => `<span class="chip ${t}">${t}×${comp[t]}</span>`).join(" ")
+      : '<span style="opacity:.6">no units</span>';
+    const recap = `
+      <div class="recap">
+        <div class="recap-row"><span>Your squad (${you.squad.length})</span><span>${compStr}</span></div>
+        <div class="recap-row"><span>Synergies</span><span>${syn.length ? syn.map(s=>s.text).join(" · ") : "none"}</span></div>
+        <div class="recap-row"><span>Points / gold left</span><span>${you.points} pts · ${you.gold}g</span></div>
+      </div>`;
+    const lifetime = testMode
+      ? `<div class="stats-line" style="text-align:center;margin-top:10px;opacity:.7">⚡ Test battle — not counted in your record.</div>`
+      : `<div class="stats-line" style="text-align:center;margin-top:10px">${statsLine()}</div>`;
+    $("endStandings").innerHTML = recap + renderStandings() + lifetime;
+    // keep the intro's stats line fresh for when the user returns there
+    const sl = $("statsLine"); if (sl) sl.innerHTML = statsLine();
+  }
+
+  // ---------- how to play ----------
+  // Built from the real game data so it can never drift from the actual rules.
+  function buildHowTo() {
+    const synRows = TYPES.map(t => {
+      // show the stacking curve: 2, 3, 4 of a kind, generated from the live model
+      const s2 = synergyText(t, 2), s3 = synergyText(t, 3), s4 = synergyText(t, 4);
+      return `<li><span class="ut ut ${t}">${t}</span> ×2 ${s2} &nbsp;·&nbsp; ×3 ${s3} &nbsp;·&nbsp; ×4 ${s4} …</li>`;
+    }).join("");
+    return `
+      <h4>THE GOAL</h4>
+      <div>Build the strongest squad and win the most battle points over <b>${MAX_ROUNDS} rounds</b>. Most points at the end wins (gold breaks ties).</div>
+
+      <h4>EACH ROUND</h4>
+      <ol>
+        <li><b>Auction</b> — ${UNITS_PER_ROUND} units are sold one at a time at a live timed auction. What you win is your squad for the battle.</li>
+        <li><b>Deploy &amp; fight</b> — you place your won troops onto the battlefield one at a time, in real time. Last army standing wins. Placement scores ${MAX_ROUNDS===3?"3/2/1/0":"points"} (1st→last).</li>
+      </ol>
+
+      <h4>DEPLOYMENT — place your troops (drag &amp; drop)</h4>
+      <ul>
+        <li><span class="tag">Every ${TUNING.global.deployEvery}s</span> a deploy slot opens. <b>Drag</b> a troop from your bench onto the arena, or click one and then click the field — drop it <b>anywhere</b>.</li>
+        <li><span class="tag">You choose</span> which troop goes first and exactly where it lands — hold your archers back, drop a tank up front, or flank.</li>
+        <li><span class="tag">Rivals</span> deploy one of their own troops every ${TUNING.global.deployEvery}s too, so the field fills up as you fight.</li>
+        <li><span class="tag">Out</span> when a player has no troops left on the field <b>and</b> none in reserve, they are eliminated.</li>
+        <li><span class="tag">Hurry?</span> hit <b>AUTO-DEPLOY REST</b> to let the game place your remaining troops for you.</li>
+      </ul>
+
+      <h4>THE TIMED AUCTION (the bluff)</h4>
+      <ul>
+        <li><span class="tag">Clock</span> each unit has a countdown that <b>resets on every raise</b> — like "going once, going twice".</li>
+        <li><span class="tag">Raise</span> use +5 / +10 / +20 / +1 / All-in. Highest bid when the clock hits 0 wins and pays.</li>
+        <li><span class="tag">Bluff</span> your gold is <b>hidden</b> from rivals — they see only what you bid. Act rich to scare them off, or sit quiet and snipe at the buzzer.</li>
+      </ul>
+
+      <h4>SYNERGIES (matching types — they STACK)</h4>
+      <div style="opacity:.8;margin-bottom:3px">The bonus grows with EVERY same-type unit beyond the first (no cap at 3):</div>
+      <ul>${synRows}</ul>
+
+      <h4>COMBAT</h4>
+      <div>Once on the field, every unit moves and attacks on its own timer, chasing the <b>nearest</b> enemy. Each type has its <b>own attack</b> — warriors swing, rogues stab, beasts maul, archers loose arrows, mages hurl bolts. Archers and mages keep their distance and fire while backing away; melee charge in. Where and when you drop a troop — plus your synergies — decides the fight. (No special abilities for now; the game's kept simple while the core comes together.)</div>
+
+      <h4>UNIT RARITY</h4>
+      <div>Most units are common. Watch for <b>★ Elite</b> (stronger) and the rare
+      <b style="color:#ffcf5a">✦ Legendary</b> (a monster, ~1 in 20) — rivals will fight hard
+      for these, so winning one can swing a round, but it can also drain your gold.</div>
+    `;
+  }
+
+  function showHowTo() {
+    $("howToBody").innerHTML = buildHowTo();
+    $("scrIntro").classList.add("hidden");
+    $("scrHowTo").classList.remove("hidden");
+  }
+  function hideHowTo() {
+    $("scrHowTo").classList.add("hidden");
+    $("scrIntro").classList.remove("hidden");
+  }
+
+  // ---------- dev test panel: edit every unit metric + global knobs ----------
+  // Inputs are generated from TUNING. "Apply" reads them back into TUNING, so
+  // the next battle uses the edited numbers. "Reset" restores DEFAULT_TUNING.
+  const TP_PER = [
+    ["hpLo","HP min"], ["hpHi","HP max"], ["atkLo","ATK min"], ["atkHi","ATK max"],
+    ["range","Range"], ["speed","Speed"], ["cooldown","Cooldown"],
+  ];
+  const TP_GLOBAL = [
+    ["startGold","Start gold","1"], ["deployEvery","Deploy every (s)","0.5"],
+    ["speedPxps","Move pace","0.1"], ["fightCap","Stalemate cap (s)","1"],
+    ["chaos","Target chaos 0-1","0.01"],
+  ];
+  function numInput(id, val, step){ return `<input type="number" id="${id}" value="${val}" step="${step||"1"}" min="0">`; }
+  function buildTestPanel() {
+    const perRows = TYPES.map(type => {
+      const t = TUNING.perType[type];
+      const fields = TP_PER.map(([k,label]) =>
+        `<span class="tp-field"><label>${label}</label>${numInput(`tp_${type}_${k}`, t[k], (k==="speed"||k.startsWith("hp"))?"1":"1")}</span>`
+      ).join("");
+      return `<div class="tp-row"><span class="tp-name" style="color:${SLOT_COLORS[0].col}">${type}</span>${fields}</div>`;
+    }).join("");
+    const globRows = TP_GLOBAL.map(([k,label,step]) =>
+      `<div class="tp-row"><span class="tp-name" style="min-width:150px">${label}</span>${numInput(`tpg_${k}`, TUNING.global[k], step)}</div>`
+    ).join("");
+    $("testBody").innerHTML =
+      `<h4>PER-UNIT METRICS</h4>${perRows}` +
+      `<h4>GLOBAL KNOBS</h4>${globRows}`;
+  }
+  function applyTestPanel() {
+    const num = (id, fb) => { const el=$(id); const v=el?parseFloat(el.value):NaN; return isNaN(v)?fb:v; };
+    TYPES.forEach(type => {
+      const t = TUNING.perType[type];
+      TP_PER.forEach(([k]) => { t[k] = Math.max(0, num(`tp_${type}_${k}`, t[k])); });
+      // keep max >= min so random rolls don't invert
+      if (t.hpHi < t.hpLo) t.hpHi = t.hpLo;
+      if (t.atkHi < t.atkLo) t.atkHi = t.atkLo;
+      if (t.cooldown < 1) t.cooldown = 1;
+    });
+    TP_GLOBAL.forEach(([k]) => { TUNING.global[k] = Math.max(0, num(`tpg_${k}`, TUNING.global[k])); });
+    if (TUNING.global.deployEvery < 0.5) TUNING.global.deployEvery = 0.5;
+    if (TUNING.global.chaos > 1) TUNING.global.chaos = 1;
+    const m = $("testMsg"); if (m) { m.textContent = "Applied — the next battle uses these values."; setTimeout(()=>{ if(m) m.textContent=""; }, 2600); }
+  }
+  function resetTestPanel() {
+    TYPES.forEach(type => Object.assign(TUNING.perType[type], DEFAULT_TUNING.perType[type]));
+    Object.assign(TUNING.global, DEFAULT_TUNING.global);
+    buildTestPanel();
+    const m = $("testMsg"); if (m) { m.textContent = "Reset to defaults."; setTimeout(()=>{ if(m) m.textContent=""; }, 2600); }
+  }
+  function showTest() { buildTestPanel(); $("scrIntro").classList.add("hidden"); $("scrTest").classList.remove("hidden"); }
+  function hideTest() { $("scrTest").classList.add("hidden"); $("scrIntro").classList.remove("hidden"); }
+
+  // ---------- wire up ----------
+  function renderStatsLine(){ const sl = $("statsLine"); if (sl) sl.innerHTML = statsLine(); }
+  function renderMuteBtn(){ const b = $("btnMute"); if (b) b.textContent = SND.muted ? "🔇 MUTED" : "🔊 SOUND"; }
+  function renderDiff(){
+    const row = $("diffRow"); if (!row) return;
+    row.querySelectorAll(".diff-btn").forEach(b => b.classList.toggle("sel", b.dataset.diff === difficulty));
+    const bl = $("diffBlurb"); if (bl) bl.textContent = "— " + diff().blurb;
+  }
+  { const row = $("diffRow"); if (row) row.querySelectorAll(".diff-btn").forEach(b =>
+      b.addEventListener("click", () => { setDifficulty(b.dataset.diff); renderDiff(); })); }
+  // any gesture both starts the game action AND unlocks/resumes audio
+  const gesture = () => { SND.init(); SND.resume(); };
+  $("btnStart").addEventListener("click", () => { gesture(); newGame(); });
+  $("btnReplay").addEventListener("click", () => { gesture(); newGame(); });
+  $("btnQuick").addEventListener("click", () => { gesture(); quickBattle(); });
+  $("btnHowTo").addEventListener("click", () => { gesture(); showHowTo(); });
+  $("btnHowToBack").addEventListener("click", () => { hideHowTo(); renderStatsLine(); });
+  $("btnTest").addEventListener("click", () => { gesture(); showTest(); });
+  $("btnTestApply").addEventListener("click", () => applyTestPanel());
+  $("btnTestReset").addEventListener("click", () => resetTestPanel());
+  $("btnTestBack").addEventListener("click", () => { hideTest(); renderStatsLine(); });
+  $("btnMute").addEventListener("click", () => { SND.init(); SND.setMuted(!SND.muted); SND.resume(); renderMuteBtn(); if (!SND.muted) SND.bid(); });
+  SND.init(); renderMuteBtn(); renderDiff();
+  renderStatsLine();   // show lifetime record on the intro at load
+})();
+</script>
+</body>
+</html>

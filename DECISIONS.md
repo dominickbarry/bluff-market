@@ -694,3 +694,35 @@ with the unit on death. Render-only; all 5 gating suites green.
 - Run tests: `node test-harness.js`, `node test-flow.js`, `node test-diag.js`.
 - Still worth a manual play in a real browser to feel the live-auction tension and the
   fight animation — open `index.html`.
+
+---
+
+## Simplify to 3 fixed-stat troop types (2026-12)
+**Decision:** Replaced the 5 random-stat types (Warrior/Beast/Rogue/Archer/Mage) with
+**3 fixed-stat types** — **Melee** (hp 40, atk 9, short reach, charges in), **Ranged**
+(hp 18, atk 8, long reach, kites), and **Healer** (hp 24, heal 6, mends allies instead
+of attacking). Every unit of a type is identical — no random HP/ATK rolls, no
+elite/legendary rarity tiers.
+**Why:** You asked to simplify the game until its core is settled, with consistent
+stats per type so the auction is purely "which *type* do I win," not a stat lottery.
+
+- **Healer mechanic:** on its attack timer it restores HP to the lowest-HP wounded ally
+  in range (instead of dealing damage); with no wounded ally in range it moves toward
+  the most-wounded ally and holds with the pack. A squad of only healers deals no
+  damage, so the 45s stalemate cap resolves it (verified: battles still terminate).
+- **Synergies (stacking, re-themed to 3 types):** more Melee → squad armor (damage
+  reduction); more Ranged → +attack; more Healer → +heal power. One shared
+  `synergyEffect`/`synergyText` pair still feeds both combat and the how-to so they
+  can't drift.
+- **Snapshot first:** the full 5-type version was copied into `OG FILES/` and committed
+  (`990af38`) before any redesign edits, so the original is restorable.
+- **Balance:** fair-play (balanced-spend) win rate ~28% across 3 diagnostic samples
+  (27/35/23), inside the 25-30% target band. No gold change needed (START_GOLD 126).
+- **Tests:** all 6 gating suites updated to the 3-type model and passing (harness, anim,
+  flow, live, tuning, stats). Removed the now-impossible rarity-tier loop in the harness
+  that had caused an infinite-loop hang mid-redesign.
+
+**Open item (deferred, not yet built):** the **Kiro Crew advice reviewer** — a
+persistent AI reviewer in the Kiro Crew environment (not shipped in the game) that
+watches the game/code and suggests balance/design changes. Scoped as its own next step.
+**Status:** 3-type game redesign complete and deployed; advice reviewer still to do.
