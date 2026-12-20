@@ -519,7 +519,7 @@
       Healer: { hp:24, atk:6, range:48, speed:40, cooldown:6 },   // atk = heal amount; mends allies
     },
     global: {
-      startGold: 126,     // gold each player starts a round with
+      startGold: 146,     // gold each player starts a round with
       deployEvery: 5,     // seconds between a player's deploy slots
       speedPxps: 3.2,     // movement px/sec per unit of `speed`
       fightCap: 45,       // seconds before a stalemate is force-resolved
@@ -1498,6 +1498,29 @@
         u.fy += (u.mvy||0)*step;
         if (!inArena(u.fx, u.fy)) killUnit(s, u);
       }); });
+
+      // SEPARATION: keep living units from stacking on the same point. Any two
+      // units closer than MIN_SEP get pushed apart a little each frame, so the
+      // melee scrum spreads into a readable crowd instead of one overlapping dot.
+      // (dt-scaled so the nudge is framerate-independent; off-field pushes die.)
+      const MIN_SEP = 18;
+      const all = [];
+      squads.forEach(s => { if (!s.out) s.field.forEach(u => { if (u.hp>0) all.push({ s, u }); }); });
+      const push = Math.min(1, dt * 14);   // how much of the overlap to correct per frame
+      for (let i=0;i<all.length;i++){
+        for (let j=i+1;j<all.length;j++){
+          const a=all[i].u, b=all[j].u;
+          let dx=b.fx-a.fx, dy=b.fy-a.fy;
+          let d=Math.sqrt(dx*dx+dy*dy);
+          if (d >= MIN_SEP) continue;
+          if (d < 0.001){ dx=(Math.random()-0.5); dy=(Math.random()-0.5); d=Math.sqrt(dx*dx+dy*dy)||1; }
+          const move=(MIN_SEP-d)/2*push, ux=dx/d, uy=dy/d;
+          a.fx-=ux*move; a.fy-=uy*move;
+          b.fx+=ux*move; b.fy+=uy*move;
+        }
+      }
+      // a unit shoved off the floor by separation dies too (consistent with movement)
+      for (const it of all){ if (!inArena(it.u.fx,it.u.fy)) killUnit(it.s, it.u); }
     }
 
     // ---- render state. Kept minimal: just the projectiles that make each
