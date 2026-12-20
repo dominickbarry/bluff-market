@@ -726,3 +726,23 @@ stats per type so the auction is purely "which *type* do I win," not a stat lott
 persistent AI reviewer in the Kiro Crew environment (not shipped in the game) that
 watches the game/code and suggests balance/design changes. Scoped as its own next step.
 **Status:** 3-type game redesign complete and deployed; advice reviewer still to do.
+
+---
+
+## Unit separation so troops don't stack (2026-12-19)
+**Decision:** Added a light **separation force** to the live battle: any two living
+units closer than 18px gently push apart each frame, so the melee scrum spreads into a
+readable crowd instead of overlapping into one dot.
+**Why:** You sent a screenshot of a test battle where every surviving unit was piled
+onto a single spot. Melee range is only 12px, so units converging on the same enemies
+had nothing keeping them apart and rendered on top of each other.
+
+- Verified headless: across 77 mid-battle samples the minimum distance between any two
+  units stayed ~8px (median ~12px), with zero stacked (<5px) samples — previously they
+  collapsed to ~0.
+- **Balance:** the spread changed combat outcomes and dropped fair-play win rate to a
+  consistent ~13% (confirmed across 4 samples, not variance), so START_GOLD was raised
+  126 → 146, restoring ~26% (27/18/32 across 3 samples) in the 25-30% band.
+- All 6 gating suites remain green. The off-field-death rule still applies to any unit a
+  separation shove pushes off the floor.
+**Status:** fixed and deployed.
