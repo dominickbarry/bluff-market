@@ -746,3 +746,44 @@ had nothing keeping them apart and rendered on top of each other.
 - All 6 gating suites remain green. The off-field-death rule still applies to any unit a
   separation shove pushes off the floor.
 **Status:** fixed and deployed.
+
+---
+
+## Battle-view cleanup (2026-12-27) — "skip to battle" feedback
+
+Dominick reported, watching the skip-to-battle mode: it wasn't smooth, there were
+"invisible players shooting," he could only see one team instead of all four, units
+still overlapped a little, and a deployed troop should appear immediately. Started from
+the clean PR #9 baseline (reverted the earlier half-tuned experiments).
+
+**Decision:** Units can no longer walk off the battlefield. On every frame a unit's
+position is **clamped back onto the floor** (new `clampToArena`), replacing the old
+"walk off the edge and die" rule.
+**Why:** That rule was the "invisible shooter" bug — a unit (often a kiting Ranged) would
+back off the dim arena edge, fire its last queued arrow from off-screen, then die, so you
+saw arrows coming from nowhere. Verified headless: **0 units off-field** across 5 battles
+(previously units routinely left the floor).
+
+**Decision:** Stronger anti-overlap. `MIN_SEP` raised 18 → **22px** (about a token
+width), separation runs **8 relaxation passes** per frame splitting the full gap, and
+melee reach widened 12 → **18px** so melee units don't all pack onto one point.
+**Why:** Units shouldn't overlap at all. Headless worst-case closest pair improved; the
+steady-state crowd is readable.
+
+**Decision:** Squads **pair off** in the fight. Each squad locks onto one enemy squad and
+holds it, preferring an enemy no other squad has claimed, so four teams form roughly two
+separate melees instead of all 16 units dogpiling one point in the centre. Arena also
+enlarged (ry 0.38 → 0.44, rx 0.40 → 0.42) and AI deploy spread wider on each squad's own
+side.
+**Why:** The "I can only see one team / it's one blob" complaint: in the old code every
+unit chased the single globally-nearest enemy, collapsing all four squads to one spot.
+
+**Decision:** Deploy stays **instant** — the player's first slot is open at t=0 and a
+placed troop appears on the field the same frame (confirmed already the case).
+
+**Status (open question / chosen default):** All 5 behavioural suites green; invisible
+shooters and off-field deaths fully fixed; overlap and blob **reduced** but a 4-way melee
+in a 640×300 box still crowds toward the centre — making four *always-distinct* clusters
+needs a focused combat-framing pass (e.g. a front-line layout or fewer simultaneous
+combatants), scoped as its own step rather than more tuning. **Not yet deployed** (local
+only, on a feature branch); the live link still shows PR #9 until pushed.

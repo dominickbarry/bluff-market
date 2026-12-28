@@ -514,7 +514,7 @@
   const TUNING = {
     perType: {
       //                hp  atk  range speed cooldown
-      Melee:  { hp:40, atk:9, range:12, speed:42, cooldown:6 },   // tanky, short reach, charges in
+      Melee:  { hp:40, atk:9, range:18, speed:42, cooldown:6 },   // tanky, short reach, charges in
       Ranged: { hp:18, atk:8, range:55, speed:42, cooldown:5 },   // fragile, long reach, kites
       Healer: { hp:24, atk:6, range:48, speed:40, cooldown:6 },   // atk = heal amount; mends allies
     },
@@ -967,7 +967,7 @@
 
   function arenaLayout(nSquads) {
     const rs = (currentMap && currentMap.rscale) || 1;
-    const cx = ARENA_W/2, cy = ARENA_H/2 + 8, rx = ARENA_W*0.40*rs, ry = ARENA_H*0.38*rs;
+    const cx = ARENA_W/2, cy = ARENA_H/2 + 2, rx = ARENA_W*0.42*rs, ry = ARENA_H*0.44*rs;
     return { cx, cy, rx, ry,
       squadCentre(slot) {
         const ang = Math.PI/2 + (slot / nSquads) * Math.PI * 2;   // slot 0 = bottom
@@ -1316,7 +1316,7 @@
     const MAP = currentMap;
     const W = ARENA_W, H = ARENA_H;
     const rs = (MAP.rscale || 1);
-    const ARENA = { cx: W/2, cy: H/2 + 8, rx: W*0.40*rs, ry: H*0.38*rs, shape: MAP.shape };
+    const ARENA = { cx: W/2, cy: H/2 + 2, rx: W*0.42*rs, ry: H*0.44*rs, shape: MAP.shape };
     const layout = arenaLayout(players.length);
 
     // each squad: its player, a colour, an INVENTORY (built units, unplaced),
@@ -1369,10 +1369,12 @@
       const order = { Melee:0, Ranged:1, Healer:2 };   // lead with the front-line, healers last
       const u = s.inv.slice().sort((a,b)=>(order[a.type]??9)-(order[b.type]??9))[0];
       const c = layout.squadCentre(s.pi);
-      const jitter = () => rand(-26, 26);
-      // bias a little toward centre so AI troops don't all stack on the rim
-      const fx = c.x + (ARENA.cx - c.x)*0.18 + jitter();
-      const fy = c.y + (ARENA.cy - c.y)*0.18 + jitter();
+      const jitter = () => rand(-22, 22);
+      // Only a light pull toward centre: each squad deploys on ITS OWN side of
+      // the ring so all four teams stay spread across the arena and visible,
+      // rather than every squad converging into one central blob.
+      const fx = c.x + (ARENA.cx - c.x)*0.10 + jitter();
+      const fy = c.y + (ARENA.cy - c.y)*0.10 + jitter();
       deployUnit(s, u, fx, fy);
     }
 
@@ -1380,14 +1382,48 @@
     // close, strike with the same abilities/armor/dodge). The tick DECIDES;
     // movement is integrated continuously every frame by moveStep(dt). ----
     const isRanged = (type) => type === "Ranged";   // only Ranged kites
+    // live centre-of-mass of a squad's surviving field units (for squad locking)
+    function squadCOM(s){ let x=0,y=0,n=0; for(const u of s.field){ if(u.hp>0){x+=u.fx;y+=u.fy;n++;} }
+      return n ? {x:x/n,y:y/n,n} : null; }
+    // Each squad LOCKS onto the nearest enemy squad and holds it. This keeps the
+    // four teams fighting as distinct clusters across the arena (two pairwise
+    // melees in different places) instead of all 16 units dogpiling one point
+    // in the centre — the "I can only see one team / it's one blob" problem.
+    function lockedEnemySquad(att){
+      const myCOM = squadCOM(att.s); if(!myCOM) return null;
+      const alive = squads.filter(s => s!==att.s && !s.out && s.field.some(u=>u.hp>0));
+      if (!alive.length) return null;
+      // keep the current lock if it's still alive; otherwise pick a fresh target.
+      let lock = att.s._lockPi!=null ? alive.find(s=>s.pi===att.s._lockPi) : null;
+      if (!lock){
+        // how many squads already lock each enemy — prefer an unclaimed one so
+        // the four teams PAIR OFF (2v2 at two places) instead of 3 ganging on 1.
+        const claims = {};
+        for (const s of squads){ if (s!==att.s && !s.out && s._lockPi!=null) claims[s._lockPi]=(claims[s._lockPi]||0)+1; }
+        let best=null, bScore=Infinity;
+        for (const s of alive){ const c=squadCOM(s); if(!c)continue;
+          const d=dist(myCOM.x,myCOM.y,c.x,c.y);
+          const score = (claims[s.pi]||0)*220 + d;   // one "claim" ~ outweighs 220px of distance
+          if (score<bScore){ bScore=score; best=s; } }
+        lock = best; if (lock) att.s._lockPi = lock.pi;
+      }
+      return lock;
+    }
     function pickTargetLive(att) {
-      const cands = [];
-      for (const s of squads) { if (s === att.s) continue;
-        for (const u of s.field) if (u.hp > 0) cands.push({ s, u }); }
-      if (!cands.length) return null;
-      if (Math.random() < TUNING.global.chaos) return cands[Math.floor(Math.random()*cands.length)];
+      if (Math.random() < TUNING.global.chaos) {
+        const cands = [];
+        for (const s of squads) { if (s === att.s) continue;
+          for (const u of s.field) if (u.hp > 0) cands.push({ s, u }); }
+        return cands.length ? cands[Math.floor(Math.random()*cands.length)] : null;
+      }
+      // prefer an enemy inside our locked squad; fall back to any enemy
+      const lock = lockedEnemySquad(att);
       let best=null, bd=Infinity;
-      for (const c of cands){ const d=dist(att.u.fx,att.u.fy,c.u.fx,c.u.fy); if(d<bd){bd=d;best=c;} }
+      if (lock){ for (const u of lock.field){ if(u.hp>0){ const d=dist(att.u.fx,att.u.fy,u.fx,u.fy); if(d<bd){bd=d;best={s:lock,u};} } }
+        return best; }   // commit to the locked squad even if a stray enemy is momentarily closer
+      if (best) return best;
+      for (const s of squads){ if (s===att.s) continue;
+        for (const u of s.field){ if(u.hp>0){ const d=dist(att.u.fx,att.u.fy,u.fx,u.fy); if(d<bd){bd=d;best={s,u};} } } }
       return best;
     }
     // Healer's target: the MOST-WOUNDED living ally in its own squad (itself
@@ -1492,35 +1528,37 @@
         let step = u.speed * TUNING.global.speedPxps * dt;
         if (u.mvStop != null) step = Math.min(step, u.mvStop + 1);  // don't overshoot into/through the target
         if (step <= 0) return;
-        // Move freely — NO arena clamp. Any unit that walks off the battlefield
-        // dies (a kiter backed into a corner can retreat off the edge and perish).
+        // Move, then CLAMP back onto the floor. Units never walk off the
+        // battlefield (that caused "invisible" shooters firing from the dark
+        // edge, and a kiter could vanish off-screen). The arena is a wall.
         u.fx += (u.mvx||0)*step;
         u.fy += (u.mvy||0)*step;
-        if (!inArena(u.fx, u.fy)) killUnit(s, u);
+        clampToArena(u);
       }); });
 
-      // SEPARATION: keep living units from stacking on the same point. Any two
-      // units closer than MIN_SEP get pushed apart a little each frame, so the
-      // melee scrum spreads into a readable crowd instead of one overlapping dot.
-      // (dt-scaled so the nudge is framerate-independent; off-field pushes die.)
-      const MIN_SEP = 18;
+      // SEPARATION: units are solid — none may overlap. Any two closer than
+      // MIN_SEP get pushed apart. Run several relaxation passes per frame and
+      // apply most of the overlap each pass, so even a tight scrum resolves to
+      // a readable crowd with no two tokens on top of each other.
+      const MIN_SEP = 22;            // ~ token footprint, so discs just touch at most
       const all = [];
       squads.forEach(s => { if (!s.out) s.field.forEach(u => { if (u.hp>0) all.push({ s, u }); }); });
-      const push = Math.min(1, dt * 14);   // how much of the overlap to correct per frame
-      for (let i=0;i<all.length;i++){
-        for (let j=i+1;j<all.length;j++){
-          const a=all[i].u, b=all[j].u;
-          let dx=b.fx-a.fx, dy=b.fy-a.fy;
-          let d=Math.sqrt(dx*dx+dy*dy);
-          if (d >= MIN_SEP) continue;
-          if (d < 0.001){ dx=(Math.random()-0.5); dy=(Math.random()-0.5); d=Math.sqrt(dx*dx+dy*dy)||1; }
-          const move=(MIN_SEP-d)/2*push, ux=dx/d, uy=dy/d;
-          a.fx-=ux*move; a.fy-=uy*move;
-          b.fx+=ux*move; b.fy+=uy*move;
+      for (let pass=0; pass<8; pass++){
+        for (let i=0;i<all.length;i++){
+          for (let j=i+1;j<all.length;j++){
+            const a=all[i].u, b=all[j].u;
+            let dx=b.fx-a.fx, dy=b.fy-a.fy;
+            let d=Math.sqrt(dx*dx+dy*dy);
+            if (d >= MIN_SEP) continue;
+            if (d < 0.001){ dx=(Math.random()-0.5); dy=(Math.random()-0.5); d=Math.sqrt(dx*dx+dy*dy)||1; }
+            const move=(MIN_SEP-d)/2, ux=dx/d, uy=dy/d;   // split the gap fully between the pair
+            a.fx-=ux*move; a.fy-=uy*move;
+            b.fx+=ux*move; b.fy+=uy*move;
+          }
         }
       }
-      // a unit shoved off the floor by separation dies too (consistent with movement)
-      for (const it of all){ if (!inArena(it.u.fx,it.u.fy)) killUnit(it.s, it.u); }
+      // separation can shove a unit toward the rim — clamp it back onto the floor
+      for (const it of all){ clampToArena(it.u); }
     }
 
     // ---- render state. Kept minimal: just the projectiles that make each
@@ -1613,6 +1651,23 @@
       const rx=ARENA.shape==="circle"?Math.min(ARENA.rx,ARENA.ry*1.6):ARENA.rx;
       const ry=ARENA.shape==="circle"?Math.min(rx,ARENA.ry):ARENA.ry;
       const nx=(x-ARENA.cx)/rx, ny=(y-ARENA.cy)/ry; return nx*nx+ny*ny<=1;
+    }
+    // Pull a unit back inside the floor if it has drifted past the edge, leaving
+    // a small margin so the token's body stays fully on the arena. This replaces
+    // the old "walk off the field and die" rule, which produced shooters firing
+    // from off-screen (looked invisible) and squads vanishing off the edge.
+    function clampToArena(u){
+      const m = 8;   // keep the token body off the very rim
+      if (ARENA.shape==="rect"){
+        u.fx = clamp(u.fx, ARENA.cx-ARENA.rx+m, ARENA.cx+ARENA.rx-m);
+        u.fy = clamp(u.fy, ARENA.cy-ARENA.ry+m, ARENA.cy+ARENA.ry-m);
+        return;
+      }
+      const rx=(ARENA.shape==="circle"?Math.min(ARENA.rx,ARENA.ry*1.6):ARENA.rx)-m;
+      const ry=(ARENA.shape==="circle"?Math.min(rx+m,ARENA.ry):ARENA.ry)-m;
+      const nx=(u.fx-ARENA.cx)/rx, ny=(u.fy-ARENA.cy)/ry;
+      const r2=nx*nx+ny*ny;
+      if (r2>1){ const k=1/Math.sqrt(r2); u.fx=ARENA.cx+nx*rx*k; u.fy=ARENA.cy+ny*ry*k; }
     }
     // drop the armed troop at field point p (shared by click-drop and drag-drop)
     function tryDrop(p) {
