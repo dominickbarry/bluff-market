@@ -1362,6 +1362,7 @@
       u.moveAccum = 0; u.atk = 0; u.hurt = 0; u.deadT = 0; u.walk = 0;
       u.mv = 0; u.mvx = 0; u.mvy = 0; u.mvStop = null;   // continuous-move intent (set by tickSim)
       u.spawnT = 1;   // 1 -> 0 spawn-flash ring so the player can SEE the drop land
+      u.lineIdx = s.placedCount = (s.placedCount||0) + 1;   // order placed, for front-line spacing
       s.field.push(u); s.placedAny = true;
       SND.deploy();
     }
@@ -1393,23 +1394,25 @@
     // four teams fighting as distinct clusters across the arena (two pairwise
     // melees in different places) instead of all 16 units dogpiling one point
     // in the centre — the "I can only see one team / it's one blob" problem.
+    // FRONT-LINE PAIRING. The squads sit on a ring (slot 0 bottom, then around).
+    // Each squad locks the squad OPPOSITE it on the ring, so the four teams form
+    // two separate head-on fights on different axes (bottom vs top, left vs
+    // right) instead of all converging into one central blob. The opposite slot
+    // is computed once per squad; if that squad is already dead we fall back to
+    // the nearest surviving enemy so the fight still resolves.
     function lockedEnemySquad(att){
-      const myCOM = squadCOM(att.s); if(!myCOM) return null;
       const alive = squads.filter(s => s!==att.s && !s.out && s.field.some(u=>u.hp>0));
       if (!alive.length) return null;
-      // keep the current lock if it's still alive; otherwise pick a fresh target.
-      let lock = att.s._lockPi!=null ? alive.find(s=>s.pi===att.s._lockPi) : null;
+      const n = squads.length;
+      const oppPi = (att.s.pi + Math.floor(n/2)) % n;   // the squad across the ring
+      let lock = alive.find(s => s.pi === oppPi);
       if (!lock){
-        // how many squads already lock each enemy — prefer an unclaimed one so
-        // the four teams PAIR OFF (2v2 at two places) instead of 3 ganging on 1.
-        const claims = {};
-        for (const s of squads){ if (s!==att.s && !s.out && s._lockPi!=null) claims[s._lockPi]=(claims[s._lockPi]||0)+1; }
-        let best=null, bScore=Infinity;
+        // opposite squad gone: fall back to the nearest surviving enemy centroid
+        const myCOM = squadCOM(att.s); if(!myCOM) return alive[0];
+        let best=null, bd=Infinity;
         for (const s of alive){ const c=squadCOM(s); if(!c)continue;
-          const d=dist(myCOM.x,myCOM.y,c.x,c.y);
-          const score = (claims[s.pi]||0)*220 + d;   // one "claim" ~ outweighs 220px of distance
-          if (score<bScore){ bScore=score; best=s; } }
-        lock = best; if (lock) att.s._lockPi = lock.pi;
+          const d=dist(myCOM.x,myCOM.y,c.x,c.y); if(d<bd){bd=d;best=s;} }
+        lock = best;
       }
       return lock;
     }
@@ -1499,25 +1502,57 @@
           continue;
         }
 
-        // ----- MELEE / RANGED: engage the nearest enemy -----
+        // ----- MELEE / RANGED -----
+        // Attacking uses the real nearest enemy (combat math unchanged). MOVEMENT
+        // aims at a FORMATION SLOT on a front line facing the locked enemy
+        // squad, so each team advances as a spread-out line that meets its
+        // opponent head-on, instead of every unit funneling onto one point.
         const tgt = pickTargetLive(act);
         if (!tgt) continue;
         const d = dist(u.fx,u.fy,tgt.u.fx,tgt.u.fy) || 0.001;
         const ranged = isRanged(u.type);
         const kiteDist = ranged ? u.range*0.6 : 0;
-        // The tick only DECIDES move INTENT + attacks; movement is integrated
-        // continuously every frame by moveStep(dt).
+
         if (ranged && d < kiteDist) {
           // too close → back away from the target (kite), still fire
           u.mvx = (u.fx-tgt.u.fx)/d; u.mvy = (u.fy-tgt.u.fy)/d; u.mv = 1;
-          u.mvStop = null;   // retreating; no advance cap
+          u.mvStop = null;
           if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
         } else if (d <= u.range) {
           u.mv = 0;
           if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
         } else {
-          u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
-          u.mvStop = Math.max(0, d - u.range);
+          // advance toward a formation slot on the front line, not the enemy unit
+          const lock = lockedEnemySquad(act);
+          const eCOM = lock && squadCOM(lock);
+          const mCOM = squadCOM(act.s);
+          if (eCOM && mCOM) {
+            // approach axis (my squad -> enemy squad) and its perpendicular
+            let ax = eCOM.x-mCOM.x, ay = eCOM.y-mCOM.y;
+            const al = Math.hypot(ax,ay)||1; ax/=al; ay/=al;
+            const px = -ay, py = ax;   // unit perpendicular
+            // standoff: Ranged hang back ~70% of their range, melee close in
+            const standoff = ranged ? u.range*0.7 : u.range*0.5;
+            // lateral spread: fan the squad out along the perpendicular by a
+            // stable per-unit index, centred on the squad (±, ~26px apart)
+            const slot = ((u.lineIdx||1) % 7) - 3;   // -3..+3 lane
+            // separate the two pair-fights into different halves of the arena:
+            // the pair on the even slots fights on the left, odd slots on the
+            // right, so the two melees don't sit on top of each other mid-field.
+            const pairBiasX = (act.s.pi % 2 === 0) ? -ARENA_W*0.09 : ARENA_W*0.09;
+            // keep the rally point well inside the floor so the two fights sit
+            // in the left/right thirds, not jammed against the rim
+            const fxTarget = clamp(eCOM.x - ax*standoff + px*slot*26 + pairBiasX, ARENA.cx-ARENA.rx*0.75, ARENA.cx+ARENA.rx*0.75);
+            const fyTarget = clamp(eCOM.y - ay*standoff + py*slot*26, ARENA.cy-ARENA.ry*0.75, ARENA.cy+ARENA.ry*0.75);
+            let mx = fxTarget-u.fx, my = fyTarget-u.fy; const ml = Math.hypot(mx,my)||0.001;
+            // if an actual enemy is already in reach, stop and let the attack
+            // branch above handle it next tick; otherwise march to the slot
+            if (ml > 4) { u.mvx = mx/ml; u.mvy = my/ml; u.mv = 1; u.mvStop = Math.max(0, ml); }
+            else u.mv = 0;
+          } else {
+            u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
+            u.mvStop = Math.max(0, d - u.range);
+          }
         }
         if (u.cd>0) u.cd--;
       }
