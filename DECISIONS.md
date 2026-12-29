@@ -787,3 +787,37 @@ in a 640×300 box still crowds toward the centre — making four *always-distinc
 needs a focused combat-framing pass (e.g. a front-line layout or fewer simultaneous
 combatants), scoped as its own step rather than more tuning. **Not yet deployed** (local
 only, on a feature branch); the live link still shows PR #9 until pushed.
+
+---
+
+## Front-line layout — fixing the 4-team blob (2026-12-29)
+
+Dominick asked to fix the long-standing "it's one blob in the centre" problem with a
+front-line layout. Prior finding: you can't un-blob a 4-way melee by cranking separation,
+range, or arena size — you have to change how squads ENGAGE. So this change leaves all
+combat math (targeting, range, damage, abilities) untouched and only changes WHERE units
+stand to fight.
+
+**Decision:** The four squads now **pair off against the squad opposite them on the ring**
+(slot 0 vs 2, slot 1 vs 3) instead of each chasing the globally nearest enemy. Two fixed
+head-on fights instead of a 16-unit dogpile.
+**Why:** Deterministic pairing guarantees two separate battles; the old nearest-enemy rule
+let everyone collapse onto one point.
+
+**Decision:** Each unit advances to a **formation slot on a front line** — it aims at the
+enemy squad's centroid offset back by a standoff distance (Ranged hang back ~70% of range,
+melee close to ~50%) and fanned sideways along the line by a stable per-unit lane (~26px
+apart), rather than diving at a single enemy unit. Attacking still uses the real nearest
+enemy, so combat is unchanged.
+**Why:** This makes each team read as a spread-out line that meets its opponent, not a dot.
+
+**Decision:** The two pair-fights are pushed into **opposite halves** of the arena (even
+slots fight left, odd slots fight right), with the rally point clamped to the inner 75% of
+the floor so neither fight hugs the rim.
+**Why:** Keeps the two melees visually distinct instead of both sitting mid-field.
+
+**Verified headless (5 samples each):** the two fights land ~326–363px apart (left fight
+x≈135–160, right fight x≈475–505) in a 640-wide arena, **0 units off-field**, all 5
+behavioural suites green (including the >70% dominant-squad invariant and the 125-game
+player-can-win end-to-end check), auction economy unchanged (~78% units won at 50% cap).
+**Status:** done, verified headless, deploying.
