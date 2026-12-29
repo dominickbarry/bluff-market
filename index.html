@@ -1361,6 +1361,7 @@
       u.cd = (u.firstStrike ? 1 : 2) + Math.floor(Math.random()*3);
       u.moveAccum = 0; u.atk = 0; u.hurt = 0; u.deadT = 0; u.walk = 0;
       u.mv = 0; u.mvx = 0; u.mvy = 0; u.mvStop = null;   // continuous-move intent (set by tickSim)
+      u.spawnT = 1;   // 1 -> 0 spawn-flash ring so the player can SEE the drop land
       s.field.push(u); s.placedAny = true;
       SND.deploy();
     }
@@ -1780,6 +1781,7 @@
         u.atk = Math.max(0, (u.atk||0)-dt*3.2);
         u.hurt = Math.max(0, (u.hurt||0)-dt*3.5);
         u.healFlash = Math.max(0, (u.healFlash||0)-dt*2.2);   // green mend glow decays
+        u.spawnT = Math.max(0, (u.spawnT||0)-dt*1.6);          // spawn-flash ring fades over ~0.6s
         const px=u.x, py=u.y;
         const k = 1 - Math.pow(0.0001, dt);   // fast smoothing: ~tracks fx,fy within a frame or two
         u.x += (u.fx - u.x) * k;
@@ -1833,6 +1835,13 @@
           if ((u.healFlash||0) > 0.02 && !u.down) {
             ctx.save(); ctx.globalAlpha = Math.min(0.8, u.healFlash); ctx.strokeStyle="#5effa0"; ctx.lineWidth=2.5;
             ctx.beginPath(); ctx.arc(px, py, 14*(sc/0.64), 0, Math.PI*2); ctx.stroke(); ctx.restore();
+          }
+          // spawn flash: an expanding ring in the squad colour when a unit is
+          // first placed, so you can SEE exactly where your troop landed.
+          if ((u.spawnT||0) > 0.02 && !u.down) {
+            const t = u.spawnT, rr = (1-t)*34 + 10;
+            ctx.save(); ctx.globalAlpha = Math.min(0.9, t); ctx.strokeStyle=s.pal.col; ctx.lineWidth=3;
+            ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI*2); ctx.stroke(); ctx.restore();
           }
           if (!u.down){ const bw=24*((u.scale||0.6)/0.64), bh=3.5, bx=px-bw/2, by=py-20*((u.scale||0.6)/0.64);
             ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
