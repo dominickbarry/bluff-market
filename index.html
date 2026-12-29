@@ -971,7 +971,10 @@
     return { cx, cy, rx, ry,
       squadCentre(slot) {
         const ang = Math.PI/2 + (slot / nSquads) * Math.PI * 2;   // slot 0 = bottom
-        return { x: cx + Math.cos(ang)*rx*0.95, y: cy + Math.sin(ang)*ry*0.95, ang };  // spawn near the edge → longer approach, more movement
+        // Spawn each squad on its own side but pulled IN from the rim (0.70, not
+        // 0.95) so troops land in a sensible band inside the arena instead of
+        // jammed into a far corner, while squads still start apart.
+        return { x: cx + Math.cos(ang)*rx*0.70, y: cy + Math.sin(ang)*ry*0.70, ang };
       }
     };
   }
