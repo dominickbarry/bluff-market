@@ -866,3 +866,30 @@ Could not reproduce a true "invisible" (zero-draw) state headlessly; this is the
 direct fix for legibility. Verified: all behavioural suites green, combat unchanged.
 **Status:** done, deploying. (Note: verified via headless draw trace, not live pixels —
 browser isn't installed on this host.)
+
+---
+
+## Fight should happen in the CENTRE (2026-12-30)
+
+Dominick: fighters are "stuck in the corner," they should be in the centre of the field
+fighting. He also suggested the oval battlefield might be the cause.
+
+**Context / reversal:** The earlier front-line change pushed the two pair-fights into the
+left/right thirds (pairBiasX ±9% of width) to keep teams visually separate. On the short
+oval that read as units stranded out at the sides/ends — a "corner." The newer, stronger
+preference is a centred fight, so this supersedes the left/right split.
+
+**Decision:** Removed the left/right pair-bias. The formation rally point is now the
+meeting point between a squad and its enemy **pulled 65% toward the arena centre**, so all
+squads converge and fight in the middle of the field. Rally clamp tightened to the inner
+60% of the floor so nothing strands near the rim.
+**Why:** Directly matches "in the centre of the field fighting."
+
+**On the oval:** kept the map shapes (cosmetic variety) but pulled the spawn ring in
+(0.70 → 0.58 of radius) so squads start closer to centre and the oval's short height no
+longer leaves top/bottom squads near the narrow ends.
+
+**Verified headless (5 samples):** all four squad centroids land near the arena centre
+(~x 310–350, y 130–177; centre is 320,152), 0 units off-field, all 5 behavioural suites
+green (incl. player-can-win), combat math unchanged.
+**Status:** done, deploying. (Verified via headless geometry trace, not live pixels.)

@@ -974,7 +974,7 @@
         // Spawn each squad on its own side but pulled IN from the rim (0.70, not
         // 0.95) so troops land in a sensible band inside the arena instead of
         // jammed into a far corner, while squads still start apart.
-        return { x: cx + Math.cos(ang)*rx*0.70, y: cy + Math.sin(ang)*ry*0.70, ang };
+        return { x: cx + Math.cos(ang)*rx*0.58, y: cy + Math.sin(ang)*ry*0.58, ang };
       }
     };
   }
@@ -1536,14 +1536,15 @@
             // lateral spread: fan the squad out along the perpendicular by a
             // stable per-unit index, centred on the squad (±, ~26px apart)
             const slot = ((u.lineIdx||1) % 7) - 3;   // -3..+3 lane
-            // separate the two pair-fights into different halves of the arena:
-            // the pair on the even slots fights on the left, odd slots on the
-            // right, so the two melees don't sit on top of each other mid-field.
-            const pairBiasX = (act.s.pi % 2 === 0) ? -ARENA_W*0.09 : ARENA_W*0.09;
-            // keep the rally point well inside the floor so the two fights sit
-            // in the left/right thirds, not jammed against the rim
-            const fxTarget = clamp(eCOM.x - ax*standoff + px*slot*26 + pairBiasX, ARENA.cx-ARENA.rx*0.75, ARENA.cx+ARENA.rx*0.75);
-            const fyTarget = clamp(eCOM.y - ay*standoff + py*slot*26, ARENA.cy-ARENA.ry*0.75, ARENA.cy+ARENA.ry*0.75);
+            // Rally toward the MIDDLE of the arena: aim at the meeting point
+            // between my squad and its enemy, pulled strongly toward centre so
+            // the fight happens in the centre of the field instead of out at a
+            // squad's spawn corner.
+            const meetX = (mCOM.x + eCOM.x)/2, meetY = (mCOM.y + eCOM.y)/2;
+            const rallyX = meetX*0.35 + ARENA.cx*0.65;   // 65% pull to centre
+            const rallyY = meetY*0.35 + ARENA.cy*0.65;
+            const fxTarget = clamp(rallyX + px*slot*26, ARENA.cx-ARENA.rx*0.6, ARENA.cx+ARENA.rx*0.6);
+            const fyTarget = clamp(rallyY + py*slot*26, ARENA.cy-ARENA.ry*0.6, ARENA.cy+ARENA.ry*0.6);
             let mx = fxTarget-u.fx, my = fyTarget-u.fy; const ml = Math.hypot(mx,my)||0.001;
             // if an actual enemy is already in reach, stop and let the attack
             // branch above handle it next tick; otherwise march to the slot
