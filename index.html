@@ -520,7 +520,7 @@
     },
     global: {
       startGold: 146,     // gold each player starts a round with
-      deployEvery: 5,     // seconds between a player's deploy slots
+      deployEvery: 1.2,   // seconds between your deploy slots (snappy: troops appear fast)
       speedPxps: 3.2,     // movement px/sec per unit of `speed`
       fightCap: 45,       // seconds before a stalemate is force-resolved
       chaos: 0.12,        // 0 = always nearest target, 1 = always random
@@ -1330,7 +1330,7 @@
       return {
         pi, player: p, name: p.you ? "You" : p.name, you: p.you,
         pal: SLOT_COLORS[pi % SLOT_COLORS.length],
-        inv, field: [], deployTimer: (p.you ? 0 : pi*0.6),  // AIs stagger slightly
+        inv, field: [], deployTimer: (p.you ? 0 : pi*0.15),  // AIs enter almost at once
         out: false, placedAny: false,
       };
     });
@@ -1768,7 +1768,10 @@
               // else: wait for the player's click; a soft chime the moment it opens
               else if (!s._readyPinged) { s._readyPinged = true; SND.ready(); }
             } else {
-              aiDeploy(s); s.deployTimer = TUNING.global.deployEvery;
+              // AI fills its squad in a FAST opening wave so the arena is
+              // populated right away (fighters appear immediately) instead of
+              // trickling one unit every few seconds and looking empty.
+              aiDeploy(s); s.deployTimer = 0.35;
             }
           } else { s._readyPinged = false; }
         });
