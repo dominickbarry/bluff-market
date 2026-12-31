@@ -844,3 +844,25 @@ how-to text reads the same constant, so it now says "Every 1.2s".
 **Verified:** all 5 behavioural suites green (incl. >70% dominant-squad invariant and the
 125-game player-can-win end-to-end check); combat math unchanged.
 **Status:** done, verified headless, deploying.
+
+---
+
+## Fighters read as tiny slivers — token size (2026-12-30)
+
+Dominick: "they are all invisible," with a screenshot showing the deployed units as
+thin weapon slivers with barely-visible bodies on the large arena.
+
+**Investigation:** Headless render trace proved `drawTopFighter` draws the full body disc
+(and shield, weapon, nose) for all three types with no exception, and unit positions are
+valid and on-canvas (no NaN, all in view). The draw code is correct — the problem is that
+at the old token scale of 0.6 the body disc is only ~6px radius, so on the enlarged
+front-line arena the weapon line dominates and the body barely reads: "invisible."
+
+**Decision:** Bump the on-field token scale **0.6 → 0.95** (body disc ~9.5px radius), and
+route the HP bar + ground ring + placement ghost off the same `sc` so everything scales
+together.
+**Why:** Makes each fighter clearly a body-with-weapon token instead of a faint sliver.
+Could not reproduce a true "invisible" (zero-draw) state headlessly; this is the safe,
+direct fix for legibility. Verified: all behavioural suites green, combat unchanged.
+**Status:** done, deploying. (Note: verified via headless draw trace, not live pixels —
+browser isn't installed on this host.)

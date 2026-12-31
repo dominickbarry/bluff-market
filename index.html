@@ -1857,7 +1857,7 @@
           const gait=(!u.down&&u.moving)?Math.abs(Math.sin((u.walk||0)*0.18))*1.6:0;
           const breathe=(u.down||u.moving)?0:Math.sin(tnow*2+u.bob)*0.5;
           const px=u.x+u.lx, py=u.y+u.ly-gait, fade=u.down?(1-u.deadT*0.65):1;
-          const sc=(u.scale||0.6);
+          const sc=(u.scale||0.95);   // bigger tokens so fighters read clearly on the large arena
           // thin TEAM-COLOUR ring on the ground under the token, so squads read
           // clearly by colour at a glance. Drawn first → sits beneath the unit.
           ctx.save();
@@ -1881,7 +1881,7 @@
             ctx.save(); ctx.globalAlpha = Math.min(0.9, t); ctx.strokeStyle=s.pal.col; ctx.lineWidth=3;
             ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI*2); ctx.stroke(); ctx.restore();
           }
-          if (!u.down){ const bw=24*((u.scale||0.6)/0.64), bh=3.5, bx=px-bw/2, by=py-20*((u.scale||0.6)/0.64);
+          if (!u.down){ const bw=24*(sc/0.64), bh=3.5, bx=px-bw/2, by=py-20*(sc/0.64);
             ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
             const frac=clamp(u.hp/u.maxHp,0,1); ctx.fillStyle=frac>0.5?"#7dff9b":frac>0.25?"#ffd479":"#ff6b5a"; ctx.fillRect(bx,by,bw*frac,bh); }
         }
@@ -1889,7 +1889,7 @@
       // placement ghost (where your armed troop would land)
       if (ghost && armed && inArena(ghost.x,ghost.y)) {
         ctx.save(); ctx.globalAlpha=0.5;
-        drawTopFighter(ctx, ghost.x, ghost.y, { color:you.pal.col, dark:you.pal.dark, ang:-Math.PI/2, atk:0, hurt:0, dead:false, deadT:0, weapon:armed.type, scale:0.6 });
+        drawTopFighter(ctx, ghost.x, ghost.y, { color:you.pal.col, dark:you.pal.dark, ang:-Math.PI/2, atk:0, hurt:0, dead:false, deadT:0, weapon:armed.type, scale:0.95 });
         ctx.globalAlpha=0.25; ctx.strokeStyle=you.pal.col; ctx.setLineDash&&ctx.setLineDash([4,4]);
         ctx.beginPath(); ctx.arc(ghost.x,ghost.y,armed.range||20,0,Math.PI*2); ctx.stroke(); ctx.setLineDash&&ctx.setLineDash([]);
         ctx.restore();
