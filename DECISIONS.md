@@ -821,3 +821,26 @@ x≈135–160, right fight x≈475–505) in a 640-wide arena, **0 units off-fie
 behavioural suites green (including the >70% dominant-squad invariant and the 125-game
 player-can-win end-to-end check), auction economy unchanged (~78% units won at 50% cap).
 **Status:** done, verified headless, deploying.
+
+---
+
+## Fighters appear immediately — deploy pacing (2026-12-30)
+
+Dominick: "the fighters still don't appear immediately." Cause found: the arena started
+nearly empty and filled ONE unit per squad every `deployEvery` (5s), so with 3–6 units a
+side it took 15–30s for everyone to be on the field — the opening looked dead.
+
+**Decision:** AI squads now deploy their whole squad in a **fast opening wave** (one unit
+every 0.35s) instead of one per 5s, and the AI entry stagger dropped from pi*0.6 to
+pi*0.15 so the first fighters show in the first frames.
+**Why:** The field should be populated right away. Verified headless (4 squads × 5 units):
+4 AI fighters on field by 0.5s, all 15 by ~2s (previously ~25–30s).
+
+**Decision:** Your own deploy slot interval `deployEvery` cut **5s → 1.2s**, so you can
+place your squad quickly while the fight is live instead of waiting 5s between each troop.
+**Why:** Matches the "deploy immediately" intent without removing manual placement. The
+how-to text reads the same constant, so it now says "Every 1.2s".
+
+**Verified:** all 5 behavioural suites green (incl. >70% dominant-squad invariant and the
+125-game player-can-win end-to-end check); combat math unchanged.
+**Status:** done, verified headless, deploying.
