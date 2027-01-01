@@ -1361,6 +1361,7 @@
       u.cd = (u.firstStrike ? 1 : 2) + Math.floor(Math.random()*3);
       u.moveAccum = 0; u.atk = 0; u.hurt = 0; u.deadT = 0; u.walk = 0;
       u.mv = 0; u.mvx = 0; u.mvy = 0; u.mvStop = null;   // continuous-move intent (set by tickSim)
+      u.lx = 0; u.ly = 0;   // attack-lunge render offset — MUST init or px=u.x+u.lx is NaN and the token draws invisibly
       u.spawnT = 1;   // 1 -> 0 spawn-flash ring so the player can SEE the drop land
       u.lineIdx = s.placedCount = (s.placedCount||0) + 1;   // order placed, for front-line spacing
       s.field.push(u); s.placedAny = true;
@@ -1522,38 +1523,11 @@
           u.mv = 0;
           if (u.cd<=0){ strikeLive(act.s,u,tgt); u.cd=cooldownFor(u.type); }
         } else {
-          // advance toward a formation slot on the front line, not the enemy unit
-          const lock = lockedEnemySquad(act);
-          const eCOM = lock && squadCOM(lock);
-          const mCOM = squadCOM(act.s);
-          if (eCOM && mCOM) {
-            // approach axis (my squad -> enemy squad) and its perpendicular
-            let ax = eCOM.x-mCOM.x, ay = eCOM.y-mCOM.y;
-            const al = Math.hypot(ax,ay)||1; ax/=al; ay/=al;
-            const px = -ay, py = ax;   // unit perpendicular
-            // standoff: Ranged hang back ~70% of their range, melee close in
-            const standoff = ranged ? u.range*0.7 : u.range*0.5;
-            // lateral spread: fan the squad out along the perpendicular by a
-            // stable per-unit index, centred on the squad (±, ~26px apart)
-            const slot = ((u.lineIdx||1) % 7) - 3;   // -3..+3 lane
-            // Rally toward the MIDDLE of the arena: aim at the meeting point
-            // between my squad and its enemy, pulled strongly toward centre so
-            // the fight happens in the centre of the field instead of out at a
-            // squad's spawn corner.
-            const meetX = (mCOM.x + eCOM.x)/2, meetY = (mCOM.y + eCOM.y)/2;
-            const rallyX = meetX*0.35 + ARENA.cx*0.65;   // 65% pull to centre
-            const rallyY = meetY*0.35 + ARENA.cy*0.65;
-            const fxTarget = clamp(rallyX + px*slot*26, ARENA.cx-ARENA.rx*0.6, ARENA.cx+ARENA.rx*0.6);
-            const fyTarget = clamp(rallyY + py*slot*26, ARENA.cy-ARENA.ry*0.6, ARENA.cy+ARENA.ry*0.6);
-            let mx = fxTarget-u.fx, my = fyTarget-u.fy; const ml = Math.hypot(mx,my)||0.001;
-            // if an actual enemy is already in reach, stop and let the attack
-            // branch above handle it next tick; otherwise march to the slot
-            if (ml > 4) { u.mvx = mx/ml; u.mvy = my/ml; u.mv = 1; u.mvStop = Math.max(0, ml); }
-            else u.mv = 0;
-          } else {
-            u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
-            u.mvStop = Math.max(0, d - u.range);
-          }
+          // march straight at the nearest enemy and stop at weapon range. Simple
+          // and stable: squads meet and brawl in the middle (no jumpy formation
+          // targets, so the rendered position never lags or strands).
+          u.mvx = (tgt.u.fx-u.fx)/d; u.mvy = (tgt.u.fy-u.fy)/d; u.mv = 1;
+          u.mvStop = Math.max(0, d - u.range);
         }
         if (u.cd>0) u.cd--;
       }
@@ -1822,9 +1796,12 @@
         u.healFlash = Math.max(0, (u.healFlash||0)-dt*2.2);   // green mend glow decays
         u.spawnT = Math.max(0, (u.spawnT||0)-dt*1.6);          // spawn-flash ring fades over ~0.6s
         const px=u.x, py=u.y;
-        const k = 1 - Math.pow(0.0001, dt);   // fast smoothing: ~tracks fx,fy within a frame or two
-        u.x += (u.fx - u.x) * k;
-        u.y += (u.fy - u.y) * k;
+        // Snap the rendered position almost fully to the logical position each
+        // frame so fighters always draw where they actually are (no lag/strand).
+        // If the gap is ever large (a retarget), close it outright.
+        const gap = Math.hypot(u.fx-u.x, u.fy-u.y);
+        if (gap > 40) { u.x = u.fx; u.y = u.fy; }
+        else { const k = 1 - Math.pow(0.0005, dt); u.x += (u.fx-u.x)*k; u.y += (u.fy-u.y)*k; }
         const dx=u.x-px, dy=u.y-py, moved=Math.hypot(dx,dy);
         if (moved > 0.05){ u.walk=(u.walk||0)+moved;
           const want=Math.atan2(dy,dx); let df=want-(u.hd??want); while(df>Math.PI)df-=Math.PI*2; while(df<-Math.PI)df+=Math.PI*2; u.hd=(u.hd??want)+df*Math.min(1,dt*10); u.moving=true; }

@@ -893,3 +893,33 @@ longer leaves top/bottom squads near the narrow ends.
 (~x 310–350, y 130–177; centre is 320,152), 0 units off-field, all 5 behavioural suites
 green (incl. player-can-win), combat math unchanged.
 **Status:** done, deploying. (Verified via headless geometry trace, not live pixels.)
+
+---
+
+## THE invisible-fighters bug — uninitialized lunge offset (2026-12-31)
+
+Dominick, repeatedly: fighters invisible / slivers / not working, visual is critical.
+Root cause finally found by rendering the REAL canvas to a PNG (installed @napi-rs/canvas
+in scratch — the mock-ctx test suites only count draw calls and could never catch this).
+
+**The bug:** the live `deployUnit` never initialized the attack-lunge render offset
+`u.lx`/`u.ly`. The draw loop computes `px = u.x + u.lx`; with `u.lx` undefined that is
+`NaN`, so `drawTopFighter` ran `ctx.translate(NaN,NaN)` and the whole token (body, shield,
+ground ring) drew at an invalid coordinate — invisible. A unit only became visible AFTER it
+first struck (melee `strikeLive` sets `u.lx` to a real number), which is why some units
+showed as weapon slivers and freshly-deployed ones showed nothing. The decay line
+`u.lx *= Math.pow(0.02,dt)` kept it NaN forever otherwise. (The OLD renderer initialized
+`lx:0, ly:0`; the live deploy path did not.)
+
+**Decision:** Initialize `u.lx = u.ly = 0` in `deployUnit`.
+**Why:** One line; every fighter now draws at its real position from the moment it is
+placed. Verified by rendering actual frames: full coloured body discs, shields, HP bars
+and ground rings, all brawling in the centre.
+
+**Also this pass:** reverted the unstable center-rally/formation movement back to the
+simple "advance to nearest enemy, stop at range" (squads meet and brawl centrally with no
+jumpy retarget), and tightened render smoothing so the drawn position never lags/strands.
+
+**Tooling note:** headless canvas rendering (@napi-rs/canvas) is the way to actually SEE
+the game without a browser on this host — use it to verify visuals, not the mock-ctx tests.
+**Status:** fixed, visually verified via rendered PNG, deploying.
