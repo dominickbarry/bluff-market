@@ -923,3 +923,26 @@ jumpy retarget), and tightened render smoothing so the drawn position never lags
 **Tooling note:** headless canvas rendering (@napi-rs/canvas) is the way to actually SEE
 the game without a browser on this host — use it to verify visuals, not the mock-ctx tests.
 **Status:** fixed, visually verified via rendered PNG, deploying.
+
+---
+
+## NPCs deploy on the player's cadence (2027-01-01)
+
+Dominick: at battle start the NPCs instantly deploy all their troops at once; they should
+follow the same deploy rules as the player.
+
+**Cause:** the earlier "fast opening wave" had the AI redeploy every 0.35s and enter at
+pi*0.15 — effectively a dump — while the player deploys one troop every `deployEvery`
+(1.2s).
+
+**Decision:** AI now uses `s.deployTimer = TUNING.global.deployEvery` after each deploy
+(the same 1.2s interval as the player), and the opening stagger is a gentle `0.3 + pi*0.25`
+(0.3–1.05s) instead of near-zero. So every squad, player and NPC, puts down one troop per
+1.2s.
+**Why:** Fair, readable pacing — the field fills gradually for everyone, not an instant
+enemy wall.
+
+**Verified:** harness/anim/live suites green. (Couldn't time the cadence in the plain
+headless probe — a null ctx takes the instant-resolve path — but the timer values now match
+the player's and the live suite exercises the real frame loop.)
+**Status:** done, deploying.

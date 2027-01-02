@@ -1330,7 +1330,7 @@
       return {
         pi, player: p, name: p.you ? "You" : p.name, you: p.you,
         pal: SLOT_COLORS[pi % SLOT_COLORS.length],
-        inv, field: [], deployTimer: (p.you ? 0 : pi*0.15),  // AIs enter almost at once
+        inv, field: [], deployTimer: (p.you ? 0 : 0.3 + pi*0.25),  // AIs deploy on the SAME cadence as you, lightly staggered
         out: false, placedAny: false,
       };
     });
@@ -1746,7 +1746,7 @@
               // AI fills its squad in a FAST opening wave so the arena is
               // populated right away (fighters appear immediately) instead of
               // trickling one unit every few seconds and looking empty.
-              aiDeploy(s); s.deployTimer = 0.35;
+              aiDeploy(s); s.deployTimer = TUNING.global.deployEvery;   // same cadence as the player
             }
           } else { s._readyPinged = false; }
         });
